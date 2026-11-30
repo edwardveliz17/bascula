@@ -157,7 +157,7 @@
     <path d="M150 315 C 168 228, 268 190, 345 205 S 445 280, 428 362 S 368 492, 285 492 S 133 400, 150 315 Z" fill="#ffffff" opacity=".18"/>
   </svg>
   <div class="marca"><img src="icono-192.png" width="84" height="84" style="border-radius:22px;box-shadow:0 8px 22px rgba(0,0,0,.18)" onerror="this.style.display='none'"><b>Báscula Ganadera</b></div>
-  <div class="ver" id="splashVer">v2.4</div>
+  <div class="ver" id="splashVer">v2.4.1</div>
 </div>
 
 <!-- ================= LOGIN ================= -->
@@ -220,7 +220,7 @@
     <h3>📋 Indicadores</h3>
     <div class="stats" id="inKpi1"></div>
     <div class="stats" id="inKpi2"></div>
-    <div class="sub" style="text-align:center;margin-top:18px" id="inVersion">Báscula Ganadera v2.4</div>
+    <div class="sub" style="text-align:center;margin-top:18px" id="inVersion">Báscula Ganadera v2.4.1</div>
     <h3>🔔 Alertas</h3>
     <div id="inAlertas"></div>
     <button class="btn gris oculto" id="btnAvisos">🔔 Activar avisos en el teléfono</button>
@@ -1126,30 +1126,29 @@ $("btnLogin").onclick = async () => {
 };
 $("logClave").onkeydown = e => { if (e.key === "Enter") $("btnLogin").click(); };
 
-// Salir: bloquear (la sesión queda en el teléfono) o cerrar por completo
+// Salir: la sesión queda guardada en el teléfono (se vuelve a entrar con contraseña o, sin internet, con el PIN)
 $("btnSalir").onclick = () => {
   if (DEMO) return signOut(auth);
   const tiene = !!pines()[correoNorm(usuario)];
-  abrirModal(`<h2>🔒 Salir</h2>
-    <button class="btn verde" id="slBloq">🔒 Bloquear / cambiar de usuario</button>
-    <div class="sub" style="margin-top:6px">Tu sesión queda guardada en este teléfono. Vuelves a entrar con tu contraseña o, sin internet, con tu PIN.</div>
-    <button class="btn" id="slPin">🔑 ${tiene ? "Cambiar mi PIN" : "Crear mi PIN para entrar sin internet"}</button>
-    ${esMaster() ? '<button class="btn gris" id="slPinTodos">Borrar los PIN de todos en este teléfono</button>' : ""}
+  if (!confirm(tiene ? "¿Salir de la app?" : "¿Salir de la app?\n\nOjo: no tienes PIN en este teléfono. Si no hay internet no podrás volver a entrar. (Toca tu inicial, arriba a la izquierda, para crearlo.)")) return;
+  setBloqueado(true); recargar();
+};
+// Mi cuenta: tocar la inicial (avatar)
+$("avatar").style.cursor = "pointer";
+$("avatar").onclick = () => {
+  if (DEMO || !USAR_LOGIN) return;
+  const tiene = !!pines()[correoNorm(usuario)];
+  abrirModal(`<h2>👤 Mi cuenta</h2>
+    <div class="sub">${esc(usuario)} · ${esc(ROLES[miRol()] || "")}</div>
+    <div class="sub" style="margin-top:4px">PIN sin internet: <b style="color:var(--texto)">${tiene ? "✅ activo en este teléfono" : "❌ no creado"}</b></div>
+    <button class="btn verde" id="slPin">🔑 ${tiene ? "Cambiar mi PIN" : "Crear mi PIN"}</button>
     <button class="btn rojo" id="slCerrar">Cerrar sesión por completo</button>
-    <div class="sub" style="margin-top:6px">Necesita internet. Borra tu sesión y tu PIN de este teléfono (úsalo si el teléfono cambia de dueño).</div>
+    <div class="sub" style="margin-top:6px">Solo si el teléfono cambia de dueño o lo vas a entregar. Necesita internet y borra tu sesión y tu PIN de este teléfono.</div>
     <button class="btn gris" id="slNo">Cancelar</button>`);
   $("slNo").onclick = cerrarModal;
   $("slPin").onclick = () => { cerrarModal(); modalPin(); };
-  $("slBloq").onclick = () => {
-    if (!pines()[correoNorm(usuario)] && !confirm("No tienes PIN en este teléfono: si no hay internet no podrás volver a entrar. ¿Bloquear de todas formas?")) return;
-    setBloqueado(true); recargar();
-  };
-  if ($("slPinTodos")) $("slPinTodos").onclick = () => {
-    if (!confirm("Se borrarán los PIN de TODOS los usuarios de este teléfono. Tendrán que crearlos de nuevo con internet. ¿Continuar?")) return;
-    guardarLS("pines", {}); guardarLS("pin_fallos", {}); cerrarModal(); alert("PIN borrados en este teléfono.");
-  };
   $("slCerrar").onclick = async () => {
-    if (!navigator.onLine) return alert("Para cerrar la sesión por completo necesitas internet (así se suben antes tus datos). Usa \"Bloquear\".");
+    if (!navigator.onLine) return alert("Para cerrar la sesión por completo necesitas internet (así se suben antes tus datos).");
     if (!confirm("¿Cerrar tu sesión por completo en este teléfono? Se borrará tu PIN de aquí.")) return;
     $("slCerrar").disabled = true; $("slCerrar").textContent = "Subiendo datos...";
     try { if (esperarPendientes) await conTiempoAuth(esperarPendientes(), 20000); }
