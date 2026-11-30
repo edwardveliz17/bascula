@@ -157,7 +157,7 @@
     <path d="M150 315 C 168 228, 268 190, 345 205 S 445 280, 428 362 S 368 492, 285 492 S 133 400, 150 315 Z" fill="#ffffff" opacity=".18"/>
   </svg>
   <div class="marca"><img src="icono-192.png" width="84" height="84" style="border-radius:22px;box-shadow:0 8px 22px rgba(0,0,0,.18)" onerror="this.style.display='none'"><b>Báscula Ganadera</b></div>
-  <div class="ver" id="splashVer">v2.4.1</div>
+  <div class="ver" id="splashVer">v2.5</div>
 </div>
 
 <!-- ================= LOGIN ================= -->
@@ -220,7 +220,7 @@
     <h3>📋 Indicadores</h3>
     <div class="stats" id="inKpi1"></div>
     <div class="stats" id="inKpi2"></div>
-    <div class="sub" style="text-align:center;margin-top:18px" id="inVersion">Báscula Ganadera v2.4.1</div>
+    <div class="sub" style="text-align:center;margin-top:18px" id="inVersion">Báscula Ganadera v2.5</div>
     <h3>🔔 Alertas</h3>
     <div id="inAlertas"></div>
     <button class="btn gris oculto" id="btnAvisos">🔔 Activar avisos en el teléfono</button>
@@ -856,17 +856,44 @@ if (!DEMO) {
 //  SINCRONIZACIÓN: cuántos cambios faltan por subir a Firebase
 // ======================================================================
 let pendientes = 0, pendientesPrevios = false;
+// Última vez que el teléfono quedó al día con Firebase (se actualiza sola cada vez que hay señal)
+let servidorOk = false, ultimaSync = 0;
+try { ultimaSync = Number(localStorage.getItem("ultima_sync")) || 0; } catch (_) {}
+const horaSync = ms => {
+  if (!ms) return "nunca";
+  const d = new Date(ms), hoy = new Date(), h = d.toLocaleTimeString("es-VE", { hour: "2-digit", minute: "2-digit" });
+  if (d.toDateString() === hoy.toDateString()) return "hoy " + h;
+  if (d.toDateString() === new Date(Date.now() - 86400000).toDateString()) return "ayer " + h;
+  return d.toLocaleDateString("es-VE", { day: "2-digit", month: "2-digit" }) + " " + h;
+};
+function marcarServidor(ok) {
+  servidorOk = ok;
+  if (ok) { ultimaSync = Date.now(); try { localStorage.setItem("ultima_sync", ultimaSync); } catch (_) {} }
+  estadoSync();
+}
 function estadoSync() {
   const el = document.getElementById("sync"); if (!el) return;
   const n = pendientes;
   if (DEMO) { el.textContent = "📱 Solo en este teléfono"; el.className = "sube"; return; }
-  if (!navigator.onLine) { el.textContent = "📴 Sin conexión" + (n ? ` · ${n} por subir` : pendientesPrevios ? " · datos por subir" : ""); el.className = "off"; }
+  if (!navigator.onLine || (!servidorOk && ultimaSync && !n && !pendientesPrevios && Date.now() - (window.__t0 || 0) > 20000)) {
+    el.textContent = "📴 Sin conexión" + (n ? ` · ${n} por subir` : pendientesPrevios ? " · datos por subir" : ` · datos de ${horaSync(ultimaSync)}`); el.className = "off";
+  }
   else if (n || pendientesPrevios) { el.textContent = "⏳ Subiendo" + (n ? ` ${n} cambio${n > 1 ? "s" : ""}` : " datos") + "..."; el.className = "sube"; }
-  else { el.textContent = "☁️ Sincronizado"; el.className = ""; }
+  else if (!servidorOk) { el.textContent = "🔄 Actualizando..."; el.className = "sube"; }
+  else { el.textContent = "☁️ Al día · " + horaSync(ultimaSync).replace("hoy ", ""); el.className = ""; }
 }
+window.__t0 = Date.now();
+setInterval(estadoSync, 30000);
+// Al volver a la app o recuperar la señal: confirmar con Firebase que los datos están al día (1 lectura)
+function comprobarServidor() {
+  if (DEMO || !navigator.onLine || !db || !usuario || !getDocsFromServer) return;
+  getDocsFromServer(collection(db, "config")).then(() => marcarServidor(true)).catch(() => {});
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") setTimeout(comprobarServidor, 1500); });
+window.addEventListener("online", () => setTimeout(comprobarServidor, 2500));
 function seguir(p) { pendientes++; estadoSync(); return p.finally(() => { pendientes--; estadoSync(); }); }
 window.addEventListener("online", estadoSync);
-window.addEventListener("offline", estadoSync);
+window.addEventListener("offline", () => marcarServidor(false));
 // Cambios guardados en una sesión anterior sin señal: se avisa hasta que Firebase confirme que subieron
 if (esperarPendientes) {
   pendientesPrevios = true; estadoSync();
@@ -959,9 +986,10 @@ const SINC_COMPLETAS = ["usuarios"];
 async function sincronizar(col) {
   const err = e => console.warn("sync " + col, e);
   if (SINC_COMPLETAS.includes(col)) {
-    desuscribir.push(onSnapshot(collection(db, col), s => {
+    desuscribir.push(onSnapshot(collection(db, col), { includeMetadataChanges: true }, s => {
       tienda(col).clear(); s.forEach(d => aplicar(col, d.id, d.data())); pedirRefresco();
-      if (col === "usuarios" && !s.metadata?.fromCache) renovarPin(usuario);   // con internet: el PIN se renueva 30 días
+      const delServidor = !s.metadata?.fromCache;
+      if (col === "usuarios") { marcarServidor(delServidor); if (delServidor) renovarPin(usuario); }   // con internet: el PIN se renueva 30 días
     }, err));
     return;
   }
@@ -979,6 +1007,7 @@ async function sincronizar(col) {
     try {
       const s = await getDocsFromServer(collection(db, col));
       tienda(col).clear(); s.forEach(d => aplicar(col, d.id, d.data()));
+      if (col === "animales") s.forEach(d => revisarPeso(d.id, d.data()));
       ultimo = maxActualizado(s.docs) || 1;
       try { localStorage.setItem(claveSync(col), ultimo); } catch (_) {}
     } catch (e) {
@@ -992,7 +1021,12 @@ async function sincronizar(col) {
   // 3) Solo los cambios desde la última sincronización (con 1 minuto de margen)
   const q = query(collection(db, col), where("actualizado", ">", Timestamp.fromMillis(Math.max(0, ultimo - 60000))));
   desuscribir.push(onSnapshot(q, s => {
-    s.docChanges().forEach(ch => { if (ch.type !== "removed") aplicar(col, ch.doc.id, ch.doc.data()); });
+    const delServidor = !s.metadata?.fromCache;
+    s.docChanges().forEach(ch => {
+      if (ch.type === "removed") return;
+      aplicar(col, ch.doc.id, ch.doc.data());
+      if (col === "animales" && delServidor && !ch.doc.metadata?.hasPendingWrites) revisarPeso(ch.doc.id, ch.doc.data());
+    });
     const m = maxActualizado(s.docs);
     if (m > ultimo) { ultimo = m; try { localStorage.setItem(claveSync(col), m); } catch (_) {} }
     pedirRefresco();
@@ -1016,6 +1050,44 @@ const buscarArete = a => {
 // ======================================================================
 //  LOGIN
 // ======================================================================
+// ======================================================================
+//  PESO ACTUAL = LA PESADA MÁS RECIENTE (aunque otro teléfono sincronice después)
+//  Cada teléfono recuerda sus últimas pesadas. Si Firebase trae un "peso actual" más
+//  viejo que una pesada hecha aquí, el teléfono lo corrige solo.
+// ======================================================================
+const CAMPOS_PESO = ["pesoActual", "fechaUltPeso", "gdpUltima", "gdpTotal", "origenUltPeso", "autorizoUltPeso"];
+function anotarMiPeso(animalId, cambios) {
+  const m = leerJSON("mis_pesos", {}), lim = Date.now() - 120 * DIA;
+  for (const k in m) if ((m[k].fechaUltPeso || 0) < lim) delete m[k];
+  const r = { pesoInicial: cambios.pesoInicial, fechaPesoInicial: cambios.fechaPesoInicial };
+  CAMPOS_PESO.forEach(c => r[c] = cambios[c] ?? null);
+  if ((m[animalId]?.fechaUltPeso || 0) <= r.fechaUltPeso) m[animalId] = r;
+  try { localStorage.setItem("mis_pesos", JSON.stringify(m)); } catch (_) {}
+}
+const yaCorregido = new Map();
+function revisarPeso(id, d) {
+  if (DEMO || !d || d.borrado || d.estado && d.estado !== "activo") return;
+  const m = leerJSON("mis_pesos", {})[id];
+  if (!m) return;
+  const cambios = {};
+  if ((m.fechaUltPeso || 0) > (d.fechaUltPeso || 0) + 1000) CAMPOS_PESO.forEach(c => cambios[c] = m[c] ?? null);
+  if (m.fechaPesoInicial && d.fechaPesoInicial && m.fechaPesoInicial < d.fechaPesoInicial - 1000) Object.assign(cambios, { pesoInicial: m.pesoInicial, fechaPesoInicial: m.fechaPesoInicial });
+  if (!Object.keys(cambios).length) return;
+  const clave = id + ":" + m.fechaUltPeso + ":" + (d.fechaUltPeso || 0);
+  if (yaCorregido.get(id) === clave) return;          // evita repetir la misma corrección
+  yaCorregido.set(id, clave);
+  updateDoc(doc(db, "animales", id), cambios).catch(e => console.warn("corrigiendo peso", e));
+}
+// Al abrir la ficha con internet: si el historial tiene una pesada más nueva que el peso actual, se corrige
+function revisarConHistorial(a, pesadas, delServidor) {
+  if (DEMO || !delServidor || !a || a.estado !== "activo") return;
+  const ult = pesadas.filter(p => p.tipo !== "venta" && p.peso > 0).reduce((x, p) => !x || p.fechaMs > x.fechaMs ? p : x, null);
+  if (!ult || ult.fechaMs <= (a.fechaUltPeso || 0) + 1000) return;
+  const cambios = { pesoActual: ult.peso, fechaUltPeso: ult.fechaMs, gdpUltima: ult.gdp ?? null, origenUltPeso: ult.origen === "manual" ? "manual" : "bascula", autorizoUltPeso: ult.autorizo || null };
+  Object.assign(a, cambios);
+  updateDoc(doc(db, "animales", a.id), cambios).catch(e => console.warn("corrigiendo peso", e));
+}
+
 // ======================================================================
 //  PIN LOCAL: entrar SIN internet (igual que PesoTronic)
 //  · El PIN se crea con internet y se guarda solo en este teléfono (huella PBKDF2, nunca el PIN).
@@ -2014,6 +2086,7 @@ $("btnGuardar").onclick = () => {
   if (man) auditar("peso_manual", { arete: a.arete, animalId: a.id, peso, motivo: man.motivo, contexto: paraVenta ? "pesaje para venta" : sesion ? "sesión de lote" : "pesaje individual" });
   if (paraVenta) Object.assign(cambiosA, { enEsperaVenta: true, pesoEspera: peso, fechaEspera: ahora });
   updateDoc(doc(db, "animales", a.id), cambiosA).catch(errorGuardar);
+  anotarMiPeso(a.id, cambiosA);
   Object.assign(a, cambiosA);
   if (paraVenta) renderEspera();
 
@@ -2152,6 +2225,7 @@ async function renderDetalle(id, recargar) {
     try {
       const s = await getDocs(query(collection(db, "pesadas"), where("animalId", "==", id)));
       historialCache = { id, pesadas: s.docs.map(d => d.data()).sort((x, y) => x.fechaMs - y.fechaMs) };
+      revisarConHistorial(a, historialCache.pesadas, !s.metadata?.fromCache);
     } catch (e) { historialCache = { id, pesadas: [] }; console.error(e); }
   }
   const ps = historialCache.pesadas;
@@ -4637,6 +4711,7 @@ function calcularAlertas() {
     if (!ult || ahora - ult > 7 * DIA) add("media", "💾", ult ? `El último respaldo fue hace ${Math.floor((ahora - ult) / DIA)} días` : "Todavía no has hecho un respaldo de los datos", "usuarios", "respaldo");
   }
   if (!navigator.onLine && pendientes) add("media", "📴", `Sin conexión: ${pendientes} cambio(s) esperando para subir`, null, "offline");
+  if (!DEMO && !servidorOk && ultimaSync && Date.now() - ultimaSync > DIA) add("media", "🕓", `Sin conexión: tus datos son del ${horaSync(ultimaSync)} (se ponen al día solos cuando haya señal)`, null, "datosViejos");
   const orden = { alta: 0, media: 1, baja: 2, buena: 3 };
   return A.sort((a, b) => orden[a.nivel] - orden[b.nivel]);
 }
