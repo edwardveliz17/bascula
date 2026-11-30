@@ -157,7 +157,7 @@
     <path d="M150 315 C 168 228, 268 190, 345 205 S 445 280, 428 362 S 368 492, 285 492 S 133 400, 150 315 Z" fill="#ffffff" opacity=".18"/>
   </svg>
   <div class="marca"><img src="icono-192.png" width="84" height="84" style="border-radius:22px;box-shadow:0 8px 22px rgba(0,0,0,.18)" onerror="this.style.display='none'"><b>Báscula Ganadera</b></div>
-  <div class="ver" id="splashVer">v2.3.1</div>
+  <div class="ver" id="splashVer">v2.4</div>
 </div>
 
 <!-- ================= LOGIN ================= -->
@@ -169,9 +169,10 @@
   </div>
   <h2 style="text-align:center">Iniciar sesión</h2>
   <label>Correo</label><input id="logCorreo" type="email" autocomplete="username">
-  <label>Contraseña</label><input id="logClave" type="password" autocomplete="current-password">
+  <label>Contraseña <span style="font-weight:400;color:var(--suave)">(sin internet: tu PIN)</span></label><input id="logClave" type="password" autocomplete="current-password">
   <button class="btn verde" id="btnLogin">Entrar</button>
   <div class="sub" id="logError" style="margin-top:10px;color:var(--peligro)"></div>
+  <div id="logPins" style="margin-top:16px"></div>
 </div>
 
 <!-- ================= APP ================= -->
@@ -186,6 +187,7 @@
     <button class="campana" id="btnCampana" aria-label="Alertas">🔔<span id="campanaN" class="badge oculto"></span></button>
   </div>
   <div id="bannerDemo" class="oculto" style="margin-top:10px;background:rgba(255,214,102,.95);color:#4a3500;font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;text-align:center">MODO DEMO · los datos se guardan solo en este teléfono</div>
+  <div id="bannerPin" class="oculto" style="margin-top:10px;background:rgba(255,255,255,.95);color:#0b6b45;font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;text-align:center">🔑 Entraste con PIN · todo se guarda en el teléfono y sube solo al volver la señal</div>
   <div class="hdr-acc"><button id="btnUsuarios" class="oculto">👥 Usuarios</button><button id="btnReportes">📊 Excel</button><button id="btnSalir">Salir</button></div>
 </header>
 <main>
@@ -218,7 +220,7 @@
     <h3>📋 Indicadores</h3>
     <div class="stats" id="inKpi1"></div>
     <div class="stats" id="inKpi2"></div>
-    <div class="sub" style="text-align:center;margin-top:18px" id="inVersion">Báscula Ganadera v2.3.1</div>
+    <div class="sub" style="text-align:center;margin-top:18px" id="inVersion">Báscula Ganadera v2.4</div>
     <h3>🔔 Alertas</h3>
     <div id="inAlertas"></div>
     <button class="btn gris oculto" id="btnAvisos">🔔 Activar avisos en el teléfono</button>
@@ -751,6 +753,12 @@ const DEMO = firebaseConfig.apiKey === "PEGAR_AQUI";
 const USAR_LOGIN = true;
 
 let esperarPendientes = null;
+// Cada usuario del teléfono tiene su propia "ranura" de sesión de Firebase.
+// Así, sin internet, otro usuario puede entrar con su PIN y lo que haga sube con SU usuario.
+const RANURA_DEF = "[DEFAULT]";
+let appActiva = RANURA_DEF;
+try { appActiva = localStorage.getItem("sesion_app") || RANURA_DEF; } catch (_) {}
+let loginEnRanura = null;
 let getDocsFromCache, getDocsFromServer, serverTimestamp, Timestamp;
 let reautenticar = null;   // verifica la contraseña del usuario conectado (peso manual)
 let crearCuenta = null, restablecerClave = null;
@@ -772,7 +780,7 @@ if (!DEMO) {
       <button onclick="location.reload()" style="padding:12px 20px;font-size:16px;border:0;border-radius:10px;background:#2e86de;color:#fff">Reintentar</button></div>`;
     throw e;
   }
-  const app = fa.initializeApp(firebaseConfig);
+  const app = appActiva === RANURA_DEF ? fa.initializeApp(firebaseConfig) : fa.initializeApp(firebaseConfig, appActiva);
   if (USAR_LOGIN) {
     const fu = await import(V + "firebase-auth.js");
     auth = fu.getAuth(app);
@@ -785,6 +793,13 @@ if (!DEMO) {
       try { await fu.createUserWithEmailAndPassword(a2, email, clave); } finally { try { await fu.signOut(a2); } catch (_) {} }
     };
     restablecerClave = email => fu.sendPasswordResetEmail(auth, email);
+    // Inicia sesión en la ranura de ese usuario (si es otra, la app se recarga después para abrirla)
+    loginEnRanura = async (nombre, email, clave) => {
+      let a = (fa.getApps ? fa.getApps() : []).find(x => x.name === nombre);
+      if (!a) a = nombre === RANURA_DEF ? fa.initializeApp(firebaseConfig) : fa.initializeApp(firebaseConfig, nombre);
+      const au = a === app ? auth : fu.getAuth(a);
+      return (await fu.signInWithEmailAndPassword(au, email, clave)).user;
+    };
   } else {
     // Sin login (temporal): entra directo
     auth = {};
@@ -932,7 +947,7 @@ const colDe = ref => ref?.parent?.id || ref?.col;
     return seguir(d0(ref));
   };
 }
-const claveSync = col => `sync_${firebaseConfig.projectId}_${col}`;
+const claveSync = col => `sync_${firebaseConfig.projectId}_${col}` + (appActiva === RANURA_DEF ? "" : "_" + appActiva);
 function maxActualizado(docs) {
   let m = 0;
   docs.forEach(d => { if (d.metadata?.hasPendingWrites) return; const t = d.get ? d.get("actualizado") : null; if (t && t.toMillis) m = Math.max(m, t.toMillis()); });
@@ -944,7 +959,10 @@ const SINC_COMPLETAS = ["usuarios"];
 async function sincronizar(col) {
   const err = e => console.warn("sync " + col, e);
   if (SINC_COMPLETAS.includes(col)) {
-    desuscribir.push(onSnapshot(collection(db, col), s => { tienda(col).clear(); s.forEach(d => aplicar(col, d.id, d.data())); pedirRefresco(); }, err));
+    desuscribir.push(onSnapshot(collection(db, col), s => {
+      tienda(col).clear(); s.forEach(d => aplicar(col, d.id, d.data())); pedirRefresco();
+      if (col === "usuarios" && !s.metadata?.fromCache) renovarPin(usuario);   // con internet: el PIN se renueva 30 días
+    }, err));
     return;
   }
   let ultimo = 0;
@@ -998,29 +1016,216 @@ const buscarArete = a => {
 // ======================================================================
 //  LOGIN
 // ======================================================================
+// ======================================================================
+//  PIN LOCAL: entrar SIN internet (igual que PesoTronic)
+//  · El PIN se crea con internet y se guarda solo en este teléfono (huella PBKDF2, nunca el PIN).
+//  · La sesión de Firebase de cada usuario queda guardada en su ranura: con el PIN se abre esa
+//    sesión sin internet y todo lo que se haga sube con su propio usuario al volver la señal
+//    (no hace falta volver a escribir la contraseña).
+// ======================================================================
+const PIN_ITER = 150000, PIN_DIAS = 30, PIN_MAX_FALLOS = 5, PIN_BLOQUEO_MS = 3 * 60000;
+const correoNorm = e => String(e || "").trim().toLowerCase();
+const guardarLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
+const ranuras = () => leerJSON("ranuras", {});
+function registrarRanura(email, nombre) {
+  const r = ranuras(), e = correoNorm(email);
+  if (!e || r[e] === nombre) return;
+  for (const k in r) if (r[k] === nombre) delete r[k];
+  r[e] = nombre; guardarLS("ranuras", r);
+}
+function quitarRanura(email) { const r = ranuras(); delete r[correoNorm(email)]; guardarLS("ranuras", r); }
+function ranuraDe(email) {
+  const e = correoNorm(email), r = ranuras();
+  if (r[e]) return r[e];
+  // Teléfono nuevo: el primer usuario usa la ranura principal si está libre
+  if (!Object.values(r).includes(RANURA_DEF) && appActiva === RANURA_DEF && !auth?.currentUser) return RANURA_DEF;
+  return "u_" + e.replace(/[^a-z0-9]/g, "_").slice(0, 60);
+}
+const pines = () => leerJSON("pines", {});
+async function guardarPin(email, pin) {
+  const sal = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join("");
+  const p = pines(); p[correoNorm(email)] = { sal, hash: await pbkdf2(pin, sal, PIN_ITER), vence: Date.now() + PIN_DIAS * DIA };
+  guardarLS("pines", p);
+}
+function quitarPin(email) { const p = pines(); delete p[correoNorm(email)]; guardarLS("pines", p); }
+function renovarPin(email) { const p = pines(), e = correoNorm(email); if (!p[e]) return; p[e].vence = Date.now() + PIN_DIAS * DIA; guardarLS("pines", p); }
+const pinDebil = pin => /^(\d)\1+$/.test(pin) || "01234567890".includes(pin) || "98765432109".includes(pin);
+async function verificarPin(email, pin) {
+  const e = correoNorm(email), p = pines()[e];
+  if (!p) return "Sin internet: este usuario no tiene PIN en este teléfono. Entra una vez con internet y crea tu PIN.";
+  if (!/^\d{4,6}$/.test(pin)) return "Sin internet: escribe tu PIN (4 a 6 números), no la contraseña.";
+  const f = leerJSON("pin_fallos", {}), fx = f[e] || { n: 0, hasta: 0 };
+  if (Date.now() < fx.hasta) return `Demasiados intentos. Espera ${Math.ceil((fx.hasta - Date.now()) / 60000)} min.`;
+  if (Date.now() > p.vence) return "Tu PIN venció (30 días sin conectarte). Entra con internet y tu contraseña.";
+  if (await pbkdf2(pin, p.sal, PIN_ITER) !== p.hash) {
+    fx.n++;
+    if (fx.n >= PIN_MAX_FALLOS) { fx.n = 0; fx.hasta = Date.now() + PIN_BLOQUEO_MS; }
+    f[e] = fx; guardarLS("pin_fallos", f);
+    return fx.hasta > Date.now() ? "PIN incorrecto. Bloqueado por 3 minutos." : `PIN incorrecto. Te quedan ${PIN_MAX_FALLOS - fx.n} intento(s).`;
+  }
+  delete f[e]; guardarLS("pin_fallos", f);
+  return "";
+}
+const esErrorRed = e => ["auth/network-request-failed", "auth/timeout", "auth/internal-error"].includes(e?.code);
+const conTiempoAuth = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error("tiempo"), { code: "auth/timeout" })), ms))]);
+const bloqueado = () => { try { return localStorage.getItem("bloqueado") === "1"; } catch (_) { return false; } };
+const setBloqueado = v => { try { v ? localStorage.setItem("bloqueado", "1") : localStorage.removeItem("bloqueado"); } catch (_) {} };
+const marcaSesion = (k, v) => { try { v ? sessionStorage.setItem(k, "1") : sessionStorage.removeItem(k); } catch (_) {} };
+const tieneMarca = k => { try { return !!sessionStorage.getItem(k); } catch (_) { return false; } };
+const recargar = () => setTimeout(() => location.reload(), 250);   // pausa para que el teléfono termine de guardar
+function abrirRanura(nombre) { try { localStorage.setItem("sesion_app", nombre); } catch (_) {} recargar(); }
+
+function mostrarLogin(msg) {
+  $("app").classList.add("oculto"); $("login").classList.remove("oculto");
+  const lista = Object.keys(pines()).filter(e => ranuras()[e]);
+  $("logPins").innerHTML = lista.length ? '<div class="sub" style="margin-bottom:6px">🔑 Con PIN en este teléfono (toca para elegir):</div>' +
+    lista.map(e => `<button data-e="${esc(e)}" style="margin:0 6px 6px 0;padding:8px 12px;border-radius:999px;border:1px solid #cfe3d6;background:#eef7f1;color:#0b6b45;font-weight:700;font-size:13px">${esc(e)}</button>`).join("") : "";
+  $("logPins").querySelectorAll("button").forEach(b => b.onclick = () => { $("logCorreo").value = b.dataset.e; $("logClave").value = ""; $("logClave").focus(); });
+  if (!$("logCorreo").value) { try { $("logCorreo").value = localStorage.getItem("ultimo_correo") || ""; } catch (_) {} }
+  $("logError").textContent = msg || "";
+}
+
+// ======================================================================
+//  LOGIN
+// ======================================================================
 $("btnLogin").onclick = async () => {
-  $("logError").textContent = "";
-  try { await signInWithEmailAndPassword(auth, $("logCorreo").value.trim(), $("logClave").value); guardarHuella($("logCorreo").value.trim(), $("logClave").value); }
-  catch (e) { $("logError").textContent = navigator.onLine ? "No se pudo entrar: revisa el correo y la contraseña." : "Sin internet: la primera vez que entras en este teléfono necesitas conexión. Después funciona sin señal."; }
+  const err = t => { $("logError").textContent = t; };
+  err("");
+  const email = correoNorm($("logCorreo").value), clave = $("logClave").value;
+  if (DEMO || !USAR_LOGIN) { try { await signInWithEmailAndPassword(auth, email, clave); } catch (_) {} return; }
+  if (!email || !clave) return err("Escribe tu correo y tu contraseña (o tu PIN si no hay internet).");
+  const btn = $("btnLogin"); btn.disabled = true; btn.textContent = "Entrando...";
+  try {
+    const ranura = ranuraDe(email);
+    // 1) Con internet: contraseña de siempre
+    if (navigator.onLine) {
+      try {
+        const u = await conTiempoAuth(loginEnRanura(ranura, email, clave), 15000);
+        await guardarHuella(email, clave);
+        registrarRanura(email, ranura); renovarPin(email);
+        try { localStorage.setItem("ultimo_correo", email); } catch (_) {}
+        setBloqueado(false); marcaSesion("via_pin", false);
+        if (ranura !== appActiva) { marcaSesion("ofrecer_pin", true); return abrirRanura(ranura); }
+        entrar(u); $("bannerPin").classList.add("oculto"); ofrecerPin();
+        return;
+      } catch (e) {
+        if (!esErrorRed(e)) return err("No se pudo entrar: revisa el correo y la contraseña.");
+      }
+    }
+    // 2) Sin internet (o internet caído con WiFi puesto): PIN local
+    const m = await verificarPin(email, clave);
+    if (m) return err(m);
+    const r = ranuras()[email];
+    if (!r) return err("Este usuario no tiene sesión guardada en este teléfono. Necesitas internet para entrar.");
+    try { localStorage.setItem("ultimo_correo", email); } catch (_) {}
+    setBloqueado(false); marcaSesion("via_pin", true);
+    if (r !== appActiva) return abrirRanura(r);
+    if (correoNorm(auth.currentUser?.email) !== email) { marcaSesion("via_pin", false); return err("La sesión de este usuario se cerró en este teléfono. Necesitas internet para entrar."); }
+    entrar(auth.currentUser);
+  } finally { btn.disabled = false; btn.textContent = "Entrar"; }
 };
-$("btnSalir").onclick = () => { if (DEMO) signOut(auth); else if (confirm("¿Cerrar sesión?")) signOut(auth); };
+$("logClave").onkeydown = e => { if (e.key === "Enter") $("btnLogin").click(); };
+
+// Salir: bloquear (la sesión queda en el teléfono) o cerrar por completo
+$("btnSalir").onclick = () => {
+  if (DEMO) return signOut(auth);
+  const tiene = !!pines()[correoNorm(usuario)];
+  abrirModal(`<h2>🔒 Salir</h2>
+    <button class="btn verde" id="slBloq">🔒 Bloquear / cambiar de usuario</button>
+    <div class="sub" style="margin-top:6px">Tu sesión queda guardada en este teléfono. Vuelves a entrar con tu contraseña o, sin internet, con tu PIN.</div>
+    <button class="btn" id="slPin">🔑 ${tiene ? "Cambiar mi PIN" : "Crear mi PIN para entrar sin internet"}</button>
+    ${esMaster() ? '<button class="btn gris" id="slPinTodos">Borrar los PIN de todos en este teléfono</button>' : ""}
+    <button class="btn rojo" id="slCerrar">Cerrar sesión por completo</button>
+    <div class="sub" style="margin-top:6px">Necesita internet. Borra tu sesión y tu PIN de este teléfono (úsalo si el teléfono cambia de dueño).</div>
+    <button class="btn gris" id="slNo">Cancelar</button>`);
+  $("slNo").onclick = cerrarModal;
+  $("slPin").onclick = () => { cerrarModal(); modalPin(); };
+  $("slBloq").onclick = () => {
+    if (!pines()[correoNorm(usuario)] && !confirm("No tienes PIN en este teléfono: si no hay internet no podrás volver a entrar. ¿Bloquear de todas formas?")) return;
+    setBloqueado(true); recargar();
+  };
+  if ($("slPinTodos")) $("slPinTodos").onclick = () => {
+    if (!confirm("Se borrarán los PIN de TODOS los usuarios de este teléfono. Tendrán que crearlos de nuevo con internet. ¿Continuar?")) return;
+    guardarLS("pines", {}); guardarLS("pin_fallos", {}); cerrarModal(); alert("PIN borrados en este teléfono.");
+  };
+  $("slCerrar").onclick = async () => {
+    if (!navigator.onLine) return alert("Para cerrar la sesión por completo necesitas internet (así se suben antes tus datos). Usa \"Bloquear\".");
+    if (!confirm("¿Cerrar tu sesión por completo en este teléfono? Se borrará tu PIN de aquí.")) return;
+    $("slCerrar").disabled = true; $("slCerrar").textContent = "Subiendo datos...";
+    try { if (esperarPendientes) await conTiempoAuth(esperarPendientes(), 20000); }
+    catch (_) { $("slCerrar").disabled = false; $("slCerrar").textContent = "Cerrar sesión por completo"; return alert("Todavía hay datos sin subir a la nube. Espera a tener buena señal e inténtalo de nuevo."); }
+    quitarPin(usuario); quitarRanura(usuario); setBloqueado(true); marcaSesion("via_pin", false);
+    try { await signOut(auth); } catch (_) {}
+    recargar();
+  };
+};
 if (!DEMO && !USAR_LOGIN) $("btnSalir").classList.add("oculto");
 if (DEMO) {
   $("btnSalir").textContent = "Borrar demo";
   $("bannerDemo").classList.remove("oculto");
 }
 
+function modalPin() {
+  const e = correoNorm(usuario), tiene = !!pines()[e];
+  abrirModal(`<h2>🔑 ${tiene ? "Cambiar mi PIN" : "Crear mi PIN"}</h2>
+    <div class="sub">Si se va el internet, entras a este teléfono con tu correo y este PIN (4 a 6 números). Se guarda solo aquí y <b>no es tu contraseña</b>.
+    Todo lo que hagas en campo queda en el teléfono y sube solo a la nube, con tu usuario, cuando vuelva la señal.</div>
+    <label>PIN nuevo</label><input id="pn1" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
+    <label>Repite el PIN</label><input id="pn2" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
+    <div id="pnErr" class="sub" style="color:var(--peligro);min-height:18px;margin-top:6px"></div>
+    <button class="btn verde" id="pnOk">Guardar PIN</button>
+    ${tiene ? '<button class="btn gris" id="pnQuitar">Quitar mi PIN de este teléfono</button>' : ""}
+    <button class="btn gris" id="pnNo">${tiene ? "Cancelar" : "Ahora no"}</button>`);
+  setTimeout(() => $("pn1")?.focus(), 200);
+  const msg = t => { $("pnErr").textContent = t; };
+  $("pnNo").onclick = cerrarModal;
+  $("pnOk").onclick = async () => {
+    const a = $("pn1").value.trim(), b = $("pn2").value.trim();
+    if (!/^\d{4,6}$/.test(a)) return msg("El PIN debe tener de 4 a 6 números.");
+    if (a !== b) return msg("Los dos PIN no coinciden.");
+    if (pinDebil(a)) return msg("Ese PIN es muy fácil de adivinar (1234, 0000...). Elige otro.");
+    $("pnOk").disabled = true;
+    try { await guardarPin(e, a); registrarRanura(e, appActiva); cerrarModal(); alert("PIN guardado. Ya puedes entrar sin internet en este teléfono."); }
+    catch (_) { $("pnOk").disabled = false; msg("No se pudo guardar el PIN en este teléfono."); }
+  };
+  if ($("pnQuitar")) $("pnQuitar").onclick = () => { quitarPin(e); cerrarModal(); alert("PIN quitado de este teléfono."); };
+}
+
+let entrado = false;
 onAuthStateChanged(auth, u => {
   window.__arrancado = true;
   ocultarBienvenida();
+  if (u && !DEMO && USAR_LOGIN) registrarRanura(u.email, appActiva);
+  if (!u) {
+    desuscribir.forEach(f => f()); desuscribir = []; entrado = false;
+    const msg = tieneMarca("via_pin") ? "La sesión de este usuario se cerró en este teléfono. Necesitas internet para entrar." : "";
+    marcaSesion("via_pin", false);
+    return mostrarLogin(msg);
+  }
+  if (!DEMO && USAR_LOGIN && bloqueado()) return mostrarLogin();
+  entrar(u);
+});
+
+function entrar(u) {
+  if (entrado) return;
+  entrado = true;
   desuscribir.forEach(f => f()); desuscribir = [];
-  if (!u) { $("app").classList.add("oculto"); $("login").classList.remove("oculto"); return; }
   usuario = u.email;
   pintarSaludo();
   $("login").classList.add("oculto"); $("app").classList.remove("oculto");
+  $("logClave").value = ""; $("logError").textContent = "";
   escuchar();
   cargarRoles();
-});
+  if (DEMO || !USAR_LOGIN) return;
+  $("bannerPin").classList.toggle("oculto", !(tieneMarca("via_pin") && !navigator.onLine));
+  if (tieneMarca("ofrecer_pin")) { marcaSesion("ofrecer_pin", false); ofrecerPin(); }
+}
+// Después de entrar con contraseña: si no tiene PIN en este teléfono, se le ofrece crearlo
+function ofrecerPin() {
+  if (DEMO || !USAR_LOGIN || pines()[correoNorm(usuario)]) return;
+  setTimeout(() => { if (usuario && !$("modal").classList.contains("abierto") && !pines()[correoNorm(usuario)]) modalPin(); }, 2500);
+}
+window.addEventListener("online", () => { $("bannerPin")?.classList.add("oculto"); marcaSesion("via_pin", false); });
 
 function escuchar() {
   SINC.forEach(c => tienda(c).clear()); regenerar();
@@ -4103,15 +4308,15 @@ function aplicarRol() {
   // Usuario desactivado por el master: no puede seguir usando la app
   const yo = mapUsuarios.get(String(usuario).toLowerCase());
   if (!DEMO && usuario && yo && inactivo(yo) && !masters.map(x => String(x).toLowerCase()).includes(String(usuario).toLowerCase())) {
-    if (!window.__avisoInactivo) { window.__avisoInactivo = true; alert("Tu usuario fue desactivado por el master. Se cerrará la sesión."); signOut(auth); }
+    if (!window.__avisoInactivo) { window.__avisoInactivo = true; alert("Tu usuario fue desactivado por el master. Se cerrará la sesión."); quitarPin(usuario); quitarRanura(usuario); setBloqueado(true); signOut(auth); }
   }
 }
 
 // Huella de la contraseña (PBKDF2) para poder verificar al master sin internet
-async function pbkdf2(clave, salHex) {
+async function pbkdf2(clave, salHex, iter = 120000) {
   const sal = Uint8Array.from(salHex.match(/../g).map(h => parseInt(h, 16)));
   const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(clave), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: sal, iterations: 120000, hash: "SHA-256" }, k, 256);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: sal, iterations: iter, hash: "SHA-256" }, k, 256);
   return [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2, "0")).join("");
 }
 async function guardarHuella(email, clave) {
@@ -4516,7 +4721,7 @@ async function avisarSistema(alertas) {
 const t0Bienvenida = Date.now();
 function ocultarBienvenida() {
   const espera = Math.max(0, 900 - (Date.now() - t0Bienvenida));
-  setTimeout(() => { $("splash").classList.add("fuera"); setTimeout(() => $("splash").remove?.(), 600); }, espera);
+  setTimeout(() => { $("splash")?.classList.add("fuera"); setTimeout(() => $("splash")?.remove?.(), 600); }, espera);
 }
 setTimeout(() => $("splash")?.classList.add("fuera"), 8000);   // por si algo tarda demasiado
 
