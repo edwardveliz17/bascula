@@ -6259,7 +6259,7 @@ function formFinca() {
     <div class="fila" style="gap:12px;justify-content:flex-start"><div class="fLogo peq" id="fiLogoPrev">${logo ? `<img src="${logo}" alt="">` : "🏡"}</div>
       <div><label class="btn gris peq" style="margin:0;display:inline-block">📷 Logo / foto<input id="fiLogo" type="file" accept="image/*" class="oculto"></label>
       <button class="btn gris peq ${logo ? "" : "oculto"}" id="fiLogoQ" style="margin:6px 0 0">Quitar</button></div></div>
-    <label>Nombre de la finca *</label><input id="fiNom" value="${esc(nombreFinca())}" placeholder="Ej: Hacienda Maisanta">
+    <label>Nombre de la finca *</label><input id="fiNom" value="${esc(nombreFinca())}" placeholder="Ej: Hacienda La Esperanza">
     <div class="dos">${inp("fiRif", "RIF", f.rif, 'placeholder="J-12345678-9"')}${inp("fiProp", "Propietario", f.propietario)}</div>
     <div class="dos">${inp("fiCed", "Cédula / RIF propietario", f.cedula)}${inp("fiHierro", "Hierro registrado", f.hierro, 'placeholder="N° o descripción"')}</div>
     <div class="dos">${inp("fiInsai", "Registro sanitario / INSAI", f.registroSanitario)}${inp("fiOtros", "Otros registros", f.otrosRegistros, 'placeholder="SUNAGRO, catastro…"')}</div>
