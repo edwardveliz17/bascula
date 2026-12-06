@@ -2902,7 +2902,7 @@ function dosisPorDar(animalId) {
   const out = [];
   for (const r of sanidad) {
     if (!r.pauta || (animalId && !(r.animales || []).includes(animalId))) continue;
-    if ((r.animales || []).length && !(r.animales || []).some(id => animales.get(id)?.estado === "activo")) continue;
+    if (sinVivos(r)) continue;
     const ds = estadoDosis(r).filter(d => d.est === "pendiente" || d.est === "atrasada");
     if (ds.length) out.push({ r, d: ds[0], resto: ds.length });
   }
@@ -2984,6 +2984,8 @@ function retiroHasta(animalId) {
 
 // Una próxima aplicación está cumplida si después se registró el mismo producto a esos animales
 let indiceProd = null, indiceVersion = null;
+// true si el registro era para animales que ya no están (muertos o vendidos): no se les programa nada más
+const sinVivos = r => (r.animales || []).length > 0 && !(r.animales || []).some(id => animales.get(id)?.estado === "activo");
 function proximaCumplida(r) {
   if (indiceVersion !== sanidad) {   // índice por producto, se rehace solo cuando cambia la lista
     indiceProd = new Map();
@@ -3007,7 +3009,7 @@ function tablaSanidad(lista, conDestino) {
 
 function renderSanidad() {
   const ahora = Date.now();
-  const pendientes = sanidad.filter(r => r.proximaMs && !proximaCumplida(r)).sort((a, b) => a.proximaMs - b.proximaMs);
+  const pendientes = sanidad.filter(r => r.proximaMs && !sinVivos(r) && !proximaCumplida(r)).sort((a, b) => a.proximaMs - b.proximaMs);
   const vencidas = pendientes.filter(r => r.proximaMs < ahora).length;
   const semana = pendientes.filter(r => r.proximaMs >= ahora && r.proximaMs - ahora <= 7 * DIA).length;
   const enRetiro = [...animales.values()].filter(a => a.estado === "activo" && retiroHasta(a.id));
@@ -3021,7 +3023,9 @@ function renderSanidad() {
   $("proxSanidad").innerHTML = pendientes.length ? "<table><tr><th>A quién</th><th>Aplicación</th><th>Fecha</th></tr>" +
     pendientes.map(r => {
       const d = Math.round((r.proximaMs - ahora) / DIA);
-      return `<tr><td><b>${esc(destinoSan(r))}</b></td><td>${esc(r.producto)}</td><td>${fecha(r.proximaMs)}<br>${d < 0 ? `<span class="chip mal">vencida ${-d} d</span>` : d <= 7 ? `<span class="chip amar">en ${d} d</span>` : `en ${d} d`}</td></tr>`;
+      const vivos = (r.animales || []).filter(id => animales.get(id)?.estado === "activo");
+      const quien = vivos.length < (r.animales || []).length ? (r.aplicaA === "lote" ? "Lote " + nombreLote(r.loteId) + ` (${vivos.length})` : vivos.map(id => animales.get(id).arete).join(", ")) : destinoSan(r);
+      return `<tr><td><b>${esc(quien)}</b></td><td>${esc(r.producto)}</td><td>${fecha(r.proximaMs)}<br>${d < 0 ? `<span class="chip mal">vencida ${-d} d</span>` : d <= 7 ? `<span class="chip amar">en ${d} d</span>` : `en ${d} d`}</td></tr>`;
     }).join("") + "</table>" : '<div class="vacio">No hay aplicaciones pendientes.</div>';
 
   $("retiroSanidad").innerHTML = enRetiro.length ? "<table><tr><th>Arete</th><th>Lote</th><th>Libre desde</th></tr>" +
@@ -3674,7 +3678,7 @@ async function armarExcel() {
     const filas = [...sanP].sort((a, b) => b.fechaMs - a.fechaMs).map(r => {
       const ed = r.pauta ? estadoDosis(r) : [], sig = ed.find(d => d.est === "pendiente" || d.est === "atrasada");
       const est = r.pauta ? `${ed.filter(d => d.est === "aplicada").length}/${ed.length} dosis${sig?.est === "atrasada" ? " · ATRASADA" : ""}${r.pauta.suspendidoMs ? " · suspendido" : ""}`
-        : !r.proximaMs ? "" : proximaCumplida(r) ? "Cumplida" : r.proximaMs < ahora ? "VENCIDA" : "Pendiente";
+        : !r.proximaMs ? "" : proximaCumplida(r) ? "Cumplida" : sinVivos(r) ? "No aplica (animal dado de baja)" : r.proximaMs < ahora ? "VENCIDA" : "Pendiente";
       return [aFecha(r.fechaMs), destinoSan(r), TIPOS_SAN[r.tipo] || r.tipo, r.producto, [r.dosis, r.frecuencia].filter(Boolean).join(" · "), (r.animales || []).length, (r.aretes || []).join(", "),
         r.retiroDias || 0, r.retiroDias ? aFecha(finRetiro(r)) : null, aFecha(r.pauta ? sig?.t : r.proximaMs), est, r.costo || 0, r.notas || "", r.usuario || ""];
     });
@@ -5722,7 +5726,7 @@ function grafBarrasV(items, fmt, color) {
 function calcularAlertas() {
   const ahora = Date.now(), act = [...animales.values()].filter(a => a.estado === "activo"), A = [];
   const add = (nivel, icono, texto, vista, clave) => A.push({ nivel, icono, texto, vista, clave });
-  const pend = sanidad.filter(r => r.proximaMs && !proximaCumplida(r));
+  const pend = sanidad.filter(r => r.proximaMs && !sinVivos(r) && !proximaCumplida(r));
   const venc = pend.filter(r => r.proximaMs < ahora), prox = pend.filter(r => r.proximaMs >= ahora && r.proximaMs - ahora <= 7 * DIA);
   if (venc.length) add("alta", "💉", `${venc.length} aplicación(es) de sanidad VENCIDA(S): ${[...new Set(venc.map(r => r.producto))].slice(0, 3).join(", ")}`, "sanidad", "san_venc");
   if (prox.length) add("media", "💉", `${prox.length} aplicación(es) de sanidad en los próximos 7 días`, "sanidad", "san_prox");
