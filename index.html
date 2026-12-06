@@ -2341,6 +2341,8 @@ $("btnGuardar").onclick = () => {
     a = crearAnimal({ arete, lote: sesion ? sesion.loteId : "" });
   }
   if (sesion && sesion.pesos.some(p => p.animalId === a.id) && !confirm("Este animal ya se pesó en esta sesión. ¿Guardar otra vez?")) return;
+  if (peso > 1500 && !confirm(`⚠ ${num(peso)} kg es demasiado para un animal.\n\nPuede ser que la báscula mande el peso sin el punto decimal (revisa los decimales en ⚙️ Báscula).\n\n¿Guardar igual?`)) return;
+  if (a.pesoActual > 0 && (peso > a.pesoActual * 2.5 || peso < a.pesoActual * 0.4) && !confirm(`⚠ ${a.arete} pesaba ${kg(a.pesoActual)} y ahora marca ${kg(peso)}.\n\nEs un cambio muy grande. ¿Es correcto el arete y el peso?`)) return;
   const paraVenta = $("modo").value === "venta";
   if (paraVenta && a.estado !== "activo") return alert("Este animal no está activo (" + a.estado + ").");
   if (paraVenta && retiroHasta(a.id) && !confirm(`⚠ ${a.arete} está en período de retiro hasta ${fecha(retiroHasta(a.id))}. ¿Dejarlo en espera de venta igual?`)) return;
@@ -2681,6 +2683,7 @@ $("v-lotes").onclick = e => {
   if (t.dataset.tratar) formTratar(t.dataset.tratar);
   if (t.dataset.clinico) formClinico(t.dataset.clinico);
   if (t.dataset.salmat) formSalidaMaternidad(t.dataset.salmat);
+  if (t.dataset.sacarmat) formMoverAnimales([], null, t.dataset.sacarmat.split(",")[0]);
   if (t.dataset.ver) abrirDetalle(t.dataset.ver);
   const rz = t.closest("[data-rezagados]");
   if (rz) formRezagados(rz.dataset.rezagados);
@@ -4908,7 +4911,12 @@ function renderMaternidad() {
   if (!an.length) { $("panelMaternidad").innerHTML = ""; return; }
   const madres = an.filter(a => a.sexo === "Hembra" && an.some(c => c.madre && String(c.madre).toLowerCase() === String(a.arete).toLowerCase()) || (a.sexo === "Hembra" && !a.madre));
   const usados = new Set();
-  let html = `<h3>🍼 Maternidad (${an.length})</h3>`;
+  const lm = lotes.get(ml[0]);
+  let html = `<h3>🍼 Maternidad (${an.length})</h3>
+    <div class="card acc" style="padding:12px"><span class="ico" style="--c:#f1e6f7">🍼</span><div style="flex:1;min-width:0">
+      <div class="sub">Pastan en: <b style="color:var(--texto)">${esc(nombrePotrero(lm?.potrero))}</b></div>
+      <div class="sub">Para que salgan de maternidad, muévelos a otro lote.</div></div>
+      <button class="btn peq" style="flex:none;background:#8E44AD" data-sacarmat="${ml.join(",")}">↔️ Sacar varios</button></div>`;
   madres.forEach(m => {
     const crias = an.filter(c => c.madre && String(c.madre).toLowerCase() === String(m.arete).toLowerCase());
     usados.add(m.id); crias.forEach(c => usados.add(c.id));
@@ -4962,7 +4970,9 @@ function formRotar(loteId, destinoId) {
   let fijo = !!destinoId;
   const actual = () => {
     const l = lotes.get($("rtLote").value), n = [...animales.values()].filter(a => a.estado === "activo" && a.lote === l.id).length, e = l.potrero ? estadoPotrero(l.potrero) : null;
-    $("rtActual").innerHTML = `Está en: <b style="color:var(--texto)">${esc(nombrePotrero(l.potrero))}</b>${e?.dias != null ? ` hace ${e.dias} días` : ""} · ${n} animales · ${num(kgLote(l.id))} kg`;
+    $("rtActual").innerHTML = `Está en: <b style="color:var(--texto)">${esc(nombrePotrero(l.potrero))}</b>${e?.dias != null ? ` hace ${e.dias} días` : ""} · ${n} animales · ${num(kgLote(l.id))} kg` +
+      (l.tipo === "maternidad" ? `<div class="aviso" style="margin-top:8px;background:#f6ecfb;color:#5b2a75">🍼 Rotar mueve <b>todo el lote ${esc(l.nombre)}</b> a otro potrero: los ${n} animales <b>siguen en maternidad</b>.<br>Si lo que quieres es sacarlos de maternidad, <a href="#" id="rtSacar" style="color:#5b2a75;font-weight:800">muévelos a otro lote</a>.</div>` : "");
+    if ($("rtSacar")) $("rtSacar").onclick = ev => { ev.preventDefault(); formMoverAnimales([], null, l.id); };
     const sug = sugerirPotreros(l.id), top = sug.filter(x => !x.e.ocupado).slice(0, 3);
     if (!fijo && top[0]) $("rtDestino").value = top[0].p.id;
     $("rtSug").innerHTML = top.length ? `<b>💡 Sugeridos</b>${top.map((x, i) => `<div class="fila" style="margin-top:8px;align-items:flex-start"><div style="min-width:0"><b style="color:var(--texto)">${i + 1}. ${esc(x.p.nombre)}</b><div class="sub">${esc(x.motivo)}</div></div>
@@ -4987,18 +4997,20 @@ function formRotar(loteId, destinoId) {
   };
 }
 
-function formMoverAnimales(pre, destinoTipo) {
+function formMoverAnimales(pre, destinoTipo, origen) {
   const ls = [...lotes.values()].sort((a, b) => a.nombre.localeCompare(b.nombre));
   const destinoId = destinoTipo ? ([...lotes.values()].find(l => l.tipo === destinoTipo)?.id || "__nuevo_" + destinoTipo) : "";
   abrirModal(`<h2>${destinoTipo === "maternidad" ? "🍼 Ingresar a maternidad" : "↔️ Mover animales"}</h2>
     <label>Lote de destino</label>
     <select id="mvDestino">${destinoId.startsWith("__nuevo") ? `<option value="${destinoId}">Maternidad (se crea)</option>` : ""}${ls.map(l => `<option value="${l.id}" ${l.id === destinoId ? "selected" : ""}>${esc(l.nombre)}${l.tipo === "hospital" ? " 🏥" : l.tipo === "maternidad" ? " 🍼" : ""}</option>`).join("")}</select>
-    <div class="dos"><div><label>Mostrar del lote</label><select id="mvOrigen"><option value="">Todos</option>${opcionesLote("", false)}</select></div>
+    <div class="dos"><div><label>Mostrar del lote</label><select id="mvOrigen"><option value="">Todos</option>${opcionesLote(origen || "", false)}</select></div>
       <div><label>Buscar arete</label><input id="mvBuscar" placeholder="Arete"></div></div>
     <div class="fila" style="margin-top:8px"><span class="sub" id="mvCuenta"></span><button class="btn gris peq" id="mvTodos">Marcar todos</button></div>
     <div id="mvLista" style="margin-top:6px;max-height:38vh;overflow-y:auto"></div>
     <div class="dos"><div><label>Fecha</label><input id="mvFecha" type="date" value="${hoyISO()}"></div><div><label>Motivo</label><input id="mvMotivo" placeholder="${destinoTipo === "maternidad" ? "Ej: parto próximo" : "Ej: destete, clasificación"}"></div></div>
     <button class="btn verde" id="mvOk">Mover</button><button class="btn gris" id="mvNo">Cancelar</button>`);
+  if (origen) $("mvOrigen").value = origen;
+  if (origen && !destinoTipo) { $("mvDestino").value = ""; $("mvDestino").insertAdjacentHTML("afterbegin", '<option value="" selected>— Elige el lote de destino —</option>'); }
   const marcados = new Set(pre);
   const pintar = () => {
     const o = $("mvOrigen").value, b = $("mvBuscar").value.trim().toLowerCase(), dest = $("mvDestino").value;
@@ -5016,6 +5028,7 @@ function formMoverAnimales(pre, destinoTipo) {
   $("mvOk").onclick = () => {
     if (!marcados.size) return alert("Marca al menos un animal.");
     let dest = $("mvDestino").value;
+    if (!dest) return alert("Elige el lote de destino.");
     if (dest.startsWith("__nuevo_")) dest = loteEspecial(dest.replace("__nuevo_", ""));
     if (lotes.get(dest)?.tipo === "hospital") { cerrarModal(); return formHospital([...marcados]); }
     const f = $("mvFecha").value === hoyISO() ? Date.now() : (isoAms($("mvFecha").value) || Date.now());
