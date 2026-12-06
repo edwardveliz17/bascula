@@ -866,6 +866,7 @@
   <section class="vista" id="v-sanidad">
     <div class="fila"><h2>Sanidad</h2><button class="btn verde peq" id="btnNuevaSanidad">+ Registro</button></div>
     <div class="stats" id="resumenSanidad"></div>
+    <div id="perdidaSanidad"></div>
     <div id="dosisSanidad"></div>
     <h3>Próximas aplicaciones</h3>
     <div id="proxSanidad"></div>
@@ -3023,6 +3024,27 @@ function renderSanidad() {
   $("resumenSanidad").innerHTML = `<div><b style="color:${vencidas ? "#ff8a80" : "inherit"}">${vencidas}</b><span>Vencidas</span></div>
     <div><b>${semana}</b><span>Próx. 7 días</span></div><div><b>${enRetiro.length}</b><span>En retiro</span></div>
     <div><b>$${num(costoMes)}</b><span>Costo mes</span></div>`;
+  // Gasto en animales que murieron: la parte del costo de cada registro que corresponde a animales muertos
+  const inicioAno = new Date(new Date().getFullYear(), 0, 1).getTime();
+  const perdida = desde => {
+    const porAnimal = new Map();
+    sanidad.filter(r => r.fechaMs >= desde && r.costo > 0).forEach(r => {
+      const ids = (r.animales || []).length ? r.animales : (r.aretes || []).map(ar => buscarArete(ar)?.id).filter(Boolean);
+      if (!ids.length) return;
+      const parte = r.costo / ids.length;
+      ids.filter(id => animales.get(id)?.estado === "muerto").forEach(id => porAnimal.set(id, (porAnimal.get(id) || 0) + parte));
+    });
+    return { total: [...porAnimal.values()].reduce((t, v) => t + v, 0), porAnimal };
+  };
+  const pm = perdida(inicioMes.getTime()), pa = perdida(inicioAno);
+  $("perdidaSanidad").innerHTML = pa.total > 0 ? `<div class="card" style="border-color:#b03a2e;margin-top:10px">
+    <b>✝️ Gastado en animales que murieron</b>
+    <div class="dos" style="margin-top:8px;text-align:center">
+      <div><b style="font-size:22px;color:#b03a2e">$${num(pm.total, 2)}</b><div class="sub">este mes${pm.total ? " · " + Math.round(pm.total / (costoMes || 1) * 100) + "% del costo" : ""}</div></div>
+      <div><b style="font-size:22px;color:#b03a2e">$${num(pa.total, 2)}</b><div class="sub">en el año · ${pa.porAnimal.size} animal${pa.porAnimal.size === 1 ? "" : "es"}</div></div>
+    </div>
+    <div style="margin-top:8px">${[...pa.porAnimal].sort((x, y) => y[1] - x[1]).map(([id, v]) => { const a = animales.get(id); return `<span class="chip" style="margin:0 6px 6px 0;cursor:pointer" data-perd="${id}">${esc(a.arete)} · $${num(v, 2)}${a.causaBaja ? " · " + esc(String(a.causaBaja).split(":")[0]) : ""}</span>`; }).join("")}</div>
+  </div>` : "";
 
   $("proxSanidad").innerHTML = pendientes.length ? "<table><tr><th>A quién</th><th>Aplicación</th><th>Fecha</th></tr>" +
     pendientes.map(r => {
@@ -3040,7 +3062,7 @@ function renderSanidad() {
   $("dosisSanidad").innerHTML = pd.length ? `<h3>⏰ Dosis por dar (próximas 24 h)</h3>${pd.map(x => lineaDosis(x, true)).join("")}` : "";
   $("ultSanidad").innerHTML = tablaSanidad([...sanidad].sort((a, b) => b.fechaMs - a.fechaMs).slice(0, 40), true);
 }
-$("v-sanidad").onclick = e => { if (e.target.closest("[data-pauta], [data-dar]")) return; const f = e.target.closest("tr[data-id]"); if (f && animales.has(f.dataset.id)) abrirDetalle(f.dataset.id); };
+$("v-sanidad").onclick = e => { if (e.target.closest("[data-pauta], [data-dar]")) return; const pd = e.target.closest("[data-perd]"); if (pd) return abrirDetalle(pd.dataset.perd); const f = e.target.closest("tr[data-id]"); if (f && animales.has(f.dataset.id)) abrirDetalle(f.dataset.id); };
 $("btnNuevaSanidad").onclick = () => formSanidad("");
 
 function formSanidad(arete) {
