@@ -5002,7 +5002,9 @@ function formMoverAnimales(pre, destinoTipo, origen) {
   const destinoId = destinoTipo ? ([...lotes.values()].find(l => l.tipo === destinoTipo)?.id || "__nuevo_" + destinoTipo) : "";
   abrirModal(`<h2>${destinoTipo === "maternidad" ? "🍼 Ingresar a maternidad" : "↔️ Mover animales"}</h2>
     <label>Lote de destino</label>
-    <select id="mvDestino">${destinoId.startsWith("__nuevo") ? `<option value="${destinoId}">Maternidad (se crea)</option>` : ""}${ls.map(l => `<option value="${l.id}" ${l.id === destinoId ? "selected" : ""}>${esc(l.nombre)}${l.tipo === "hospital" ? " 🏥" : l.tipo === "maternidad" ? " 🍼" : ""}</option>`).join("")}</select>
+    <select id="mvDestino">${destinoId.startsWith("__nuevo") ? `<option value="${destinoId}">Maternidad (se crea)</option>` : ""}${ls.map(l => `<option value="${l.id}" ${l.id === destinoId ? "selected" : ""}>${esc(l.nombre)}${l.tipo === "hospital" ? " 🏥" : l.tipo === "maternidad" ? " 🍼" : ""}</option>`).join("")}
+      <option value="__sinlote">Sin lote</option><option value="__crear">➕ Crear lote nuevo…</option></select>
+    ${ls.some(l => !l.tipo) ? "" : '<div class="sub" style="margin-top:6px">Todavía no tienes lotes propios (Levante, Ceba, Vacas…). Elige <b style="color:var(--texto)">➕ Crear lote nuevo</b>.</div>'}
     <div class="dos"><div><label>Mostrar del lote</label><select id="mvOrigen"><option value="">Todos</option>${opcionesLote(origen || "", false)}</select></div>
       <div><label>Buscar arete</label><input id="mvBuscar" placeholder="Arete"></div></div>
     <div class="fila" style="margin-top:8px"><span class="sub" id="mvCuenta"></span><button class="btn gris peq" id="mvTodos">Marcar todos</button></div>
@@ -5013,7 +5015,7 @@ function formMoverAnimales(pre, destinoTipo, origen) {
   if (origen && !destinoTipo) { $("mvDestino").value = ""; $("mvDestino").insertAdjacentHTML("afterbegin", '<option value="" selected>— Elige el lote de destino —</option>'); }
   const marcados = new Set(pre);
   const pintar = () => {
-    const o = $("mvOrigen").value, b = $("mvBuscar").value.trim().toLowerCase(), dest = $("mvDestino").value;
+    const o = $("mvOrigen").value, b = $("mvBuscar").value.trim().toLowerCase(), dest = $("mvDestino").value === "__sinlote" ? "" : $("mvDestino").value;
     const an = [...animales.values()].filter(a => a.estado === "activo" && a.lote !== dest && (!o || a.lote === o) && (!b || String(a.arete).toLowerCase().includes(b)))
       .sort((x, y) => String(x.arete).localeCompare(String(y.arete), "es", { numeric: true }));
     $("mvLista").innerHTML = an.length ? an.map(a => `<label class="card chk" style="margin:0 0 6px;color:var(--texto);font-size:15px">
@@ -5022,13 +5024,30 @@ function formMoverAnimales(pre, destinoTipo, origen) {
     $("mvCuenta").textContent = marcados.size + " marcados";
   };
   $("mvLista").onchange = e => { const id = e.target.dataset.id; if (id) { e.target.checked ? marcados.add(id) : marcados.delete(id); $("mvCuenta").textContent = marcados.size + " marcados"; } };
-  $("mvOrigen").onchange = pintar; $("mvBuscar").oninput = pintar; $("mvDestino").onchange = pintar;
+  let destPrevio = $("mvDestino").value;
+  $("mvOrigen").onchange = pintar; $("mvBuscar").oninput = pintar;
+  $("mvDestino").onchange = () => {
+    if ($("mvDestino").value === "__crear") {
+      const nombre = (prompt("Nombre del lote nuevo (ej: Levante, Ceba, Vacas paridas):") || "").trim();
+      if (!nombre) { $("mvDestino").value = destPrevio; return; }
+      if ([...lotes.values()].some(l => l.nombre.toLowerCase() === nombre.toLowerCase())) { alert("Ya existe un lote con ese nombre."); $("mvDestino").value = destPrevio; return; }
+      const ref = doc(collection(db, "lotes"));
+      const datos = { nombre, potrero: "", pesoObjetivo: null, tipo: "", etapa: "", pesoPaso: null, loteSiguiente: "" };
+      setDoc(ref, datos).catch(errorGuardar);
+      if (!lotes.has(ref.id)) lotes.set(ref.id, { id: ref.id, ...datos });
+      $("mvDestino").querySelector('option[value="__sinlote"]').insertAdjacentHTML("beforebegin", `<option value="${ref.id}">${esc(nombre)}</option>`);
+      $("mvDestino").value = ref.id;
+    }
+    destPrevio = $("mvDestino").value;
+    pintar();
+  };
   $("mvTodos").onclick = () => { $("mvLista").querySelectorAll("input[data-id]").forEach(x => { x.checked = true; marcados.add(x.dataset.id); }); $("mvCuenta").textContent = marcados.size + " marcados"; };
   $("mvNo").onclick = cerrarModal;
   $("mvOk").onclick = () => {
     if (!marcados.size) return alert("Marca al menos un animal.");
     let dest = $("mvDestino").value;
-    if (!dest) return alert("Elige el lote de destino.");
+    if (!dest || dest === "__crear") return alert("Elige el lote de destino.");
+    if (dest === "__sinlote") dest = "";
     if (dest.startsWith("__nuevo_")) dest = loteEspecial(dest.replace("__nuevo_", ""));
     if (lotes.get(dest)?.tipo === "hospital") { cerrarModal(); return formHospital([...marcados]); }
     const f = $("mvFecha").value === hoyISO() ? Date.now() : (isoAms($("mvFecha").value) || Date.now());
