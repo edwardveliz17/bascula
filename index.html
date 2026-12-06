@@ -1572,12 +1572,32 @@ function conTiempo(p, ms) { return Promise.race([p, new Promise((_, r) => setTim
 let conn = null;               // { tipo, nombre, perfil, escribir(texto), cerrar() }
 let bleDev = null, serialPort = null, lectorSerial = null, salirManual = false;
 let ultimoByte = 0, reintentos = 0, reconectando = false;
+let conectandoBLE = null, bucleBLE = false;      // un solo intento de conexión a la vez
+let ultimaRespESP = 0, pingESP = 0;              // el ESP32 puente responde a "INFO?"
+let wakeLock = null;
+
+// Mantener la pantalla encendida mientras se usa la báscula:
+// si el teléfono se bloquea, Android pausa la app y corta el Bluetooth.
+async function mantenerPantalla(on) {
+  try {
+    if (on && !wakeLock && "wakeLock" in navigator && document.visibilityState === "visible") {
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", () => { wakeLock = null; });
+    } else if (!on && wakeLock) { const w = wakeLock; wakeLock = null; await w.release(); }
+  } catch (_) {}
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") return;
+  if (conn || bucleBLE) mantenerPantalla(true);
+  // Al volver a la app: si el Bluetooth se cayó mientras estaba en segundo plano, reconectar solo
+  if (conf.tipo === "ble" && bleDev && !conn && !salirManual && !conectandoBLE) reconectarBLE();
+});
 
 function pintarEstado(txt, ok) {
   $("txtEstado").textContent = txt; $("baEstado").textContent = txt;
   $("punto").classList.toggle("ok", !!ok); $("baPunto").classList.toggle("ok", !!ok);
-  $("btnCon").classList.toggle("oculto", !!ok); $("btnDes").classList.toggle("oculto", !ok);
-  $("btnRec").classList.toggle("oculto", ok || !(bleDev || serialPort));
+  $("btnCon").classList.toggle("oculto", !!ok || bucleBLE); $("btnDes").classList.toggle("oculto", !ok && !bucleBLE);
+  $("btnRec").classList.toggle("oculto", ok || bucleBLE || !(bleDev || serialPort));
   $("baPerfil").textContent = conn ? `${conn.nombre} · ${conn.perfil}` : "";
   $("txtRegla").textContent = "Regla de lectura: " + (regla.nombre || "Genérica") + (regla.marca ? ` (${regla.marca} ${regla.modelo || ""})` : "");
 }
@@ -1607,7 +1627,7 @@ async function conectar(elegir) {
 }
 
 async function desconectar() {
-  salirManual = true;
+  salirManual = true; mantenerPantalla(false);
   try { if (bleDev?.gatt?.connected) bleDev.gatt.disconnect(); } catch (_) {}
   try { if (lectorSerial) await lectorSerial.cancel(); } catch (_) {}
   try { if (serialPort) await serialPort.close(); } catch (_) {}
@@ -1615,13 +1635,29 @@ async function desconectar() {
 }
 
 // ---- Bluetooth BLE ----
-async function conectarBLE(elegir) {
+function conectarBLE(elegir) {
+  // Si ya hay un intento en curso, se espera ese en vez de abrir otro que lo pise
+  if (conectandoBLE && !elegir) return conectandoBLE;
+  const p = conectarBLEReal(elegir).finally(() => { if (conectandoBLE === p) conectandoBLE = null; });
+  conectandoBLE = p;
+  return p;
+}
+async function conectarBLEReal(elegir) {
   if (!navigator.bluetooth) throw new Error("este navegador no tiene Bluetooth BLE");
+  // Sin elegir: intentar con el último dispositivo usado (sin volver a mostrar la lista)
+  if (!elegir && !bleDev && navigator.bluetooth.getDevices) {
+    try {
+      const id = localStorage.getItem("ble_ultimo");
+      const d = (await navigator.bluetooth.getDevices()).find(x => x.id === id);
+      if (d) { bleDev = d; bleDev.addEventListener("gattserverdisconnected", alCaerBLE); }
+    } catch (_) {}
+  }
   if (elegir || !bleDev) {
     pintarEstado("Buscando dispositivos...", false);
     const d = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: BLE_PERFILES.map(p => p.svc) });
     if (bleDev) bleDev.removeEventListener("gattserverdisconnected", alCaerBLE);
     bleDev = d; bleDev.addEventListener("gattserverdisconnected", alCaerBLE);
+    try { localStorage.setItem("ble_ultimo", d.id); } catch (_) {}
   }
   let ultimoError = null;
   for (let i = 1; i <= 5; i++) {
@@ -1647,12 +1683,13 @@ async function conectarBLE(elegir) {
         });
         await conTiempo(rx.startNotifications(), 5000);
         conn = {
-          tipo: "ble", nombre: bleDev.name || "Dispositivo BLE", perfil: p.nombre, binario: !!p.binario,
+          tipo: "ble", nombre: bleDev.name || "Dispositivo BLE", perfil: p.nombre, binario: !!p.binario, esp: p.svc === BLE_PERFILES[0].svc, espResponde: false,
           escribir: async t => { if (!tx) throw new Error("el dispositivo no acepta comandos"); const b = new TextEncoder().encode(t);
             for (let k = 0; k < b.length; k += 20) { const part = b.slice(k, k + 20); if (tx.properties.writeWithoutResponse) await tx.writeValueWithoutResponse(part); else await tx.writeValue(part); } }
         };
         ultimoByte = Date.now(); reintentos = 0;
         pintarEstado("Conectado a " + conn.nombre, true);
+        mantenerPantalla(true);
         if (p.svc === BLE_PERFILES[0].svc) setTimeout(() => conn?.escribir("INFO?\n").catch(() => {}), 800);
         return;
       }
@@ -1667,12 +1704,31 @@ async function conectarBLE(elegir) {
   throw ultimoError || new Error("sin respuesta");
 }
 async function alCaerBLE() {
-  if (conn?.tipo !== "ble") return;
+  if (conn?.tipo !== "ble") return;   // las caídas durante un intento de conexión las maneja conectarBLE
   conn = null; limpiarPeso();
   if (salirManual) return pintarEstado("Báscula desconectada", false);
-  pintarEstado("Se perdió la conexión, reconectando...", false);
-  await esperar(1500);
-  try { await conectarBLE(false); } catch (e) { pintarEstado("No se pudo reconectar: " + e.message, false); }
+  reconectarBLE();
+}
+// Sigue intentando (con pausas cada vez más largas) hasta reconectar o hasta que el usuario toque Desconectar
+async function reconectarBLE() {
+  if (bucleBLE || !bleDev) return;
+  bucleBLE = true;
+  for (let n = 1; !salirManual && !conn; n++) {
+    pintarEstado(`Se perdió la conexión · reconectando (vuelta ${n})...`, false);
+    try { await conectarBLE(false); break; }
+    catch (e) {
+      if (/servicio de datos/.test(e?.message || "")) { bucleBLE = false; return pintarEstado("No se pudo reconectar: " + e.message, false); }
+    }
+    if (conn) break;
+    const espera = Math.min(15, 2 * 2 ** Math.min(n - 1, 3));   // 2, 4, 8, 15, 15... segundos
+    for (let t = espera; t > 0 && !salirManual && !conn; t--) {
+      pintarEstado(`Sin conexión con la báscula · nuevo intento en ${t} s (acerca el teléfono al ESP32)`, false);
+      await esperar(1000);
+    }
+  }
+  bucleBLE = false;
+  if (conn) pintarEstado("Conectado a " + conn.nombre, true);
+  else if (salirManual) pintarEstado("Báscula desconectada", false);
 }
 
 // ---- Bluetooth clásico (SPP) y cable: Web Serial ----
@@ -1721,6 +1777,7 @@ if (navigator.serial) navigator.serial.addEventListener?.("disconnect", e => { i
 setInterval(async () => {
   if (!conn || reconectando || !conf.continuo || conn.binario) return;
   if (Date.now() - ultimoByte < 5000) return;
+  if (conn.tipo === "ble") return vigilarBLE();
   if (reintentos >= 3) { pintarEstado("⚠ La báscula no envía datos. Revisa el visor o el cable.", true); return; }
   reconectando = true; reintentos++;
   pintarEstado(`Sin datos hace 5 s · reintento ${reintentos} de 3...`, true);
@@ -1732,6 +1789,30 @@ setInterval(async () => {
   reconectando = false;
 }, 1000);
 
+// Bluetooth BLE sin datos: NO se corta una conexión que sigue viva (eso era lo que la tumbaba).
+// Que la báscula no mande nada (visor apagado, nada encima) no es culpa del Bluetooth.
+async function vigilarBLE() {
+  if (!bleDev?.gatt?.connected) return alCaerBLE();   // se cayó sin avisar
+  const ahora = Date.now();
+  if (conn.esp && conn.espResponde) {
+    // El ESP32 puente sabe contestar: preguntarle si sigue vivo
+    if (ahora - pingESP > 5000) { pingESP = ahora; conn.escribir("INFO?\n").catch(() => {}); }
+    if (ahora - ultimaRespESP > 16000) {
+      // Ni datos ni respuesta en 16 s: el enlace está colgado aunque diga conectado → reconectar
+      reconectando = true;
+      conn = null; limpiarPeso();
+      try { bleDev.gatt.disconnect(); } catch (_) {}
+      await esperar(800);
+      reconectando = false;
+      return reconectarBLE();
+    }
+    reintentos = 1;
+    return pintarEstado("Conectado · el ESP32 responde, pero la báscula no está enviando peso (¿visor apagado o cable suelto?)", true);
+  }
+  reintentos = 1;
+  pintarEstado("Conectado · la báscula no está enviando peso (¿visor apagado o cable suelto?)", true);
+}
+
 // ======================================================================
 //  SEPARADOR DE TRAMAS
 // ======================================================================
@@ -1739,18 +1820,22 @@ let acum = [], timerPausa = null, sepDetectado = null, espBuf = null;
 const MAX_TRAMA = 256;
 
 function recibirBytes(u8) {
-  ultimoByte = Date.now();
-  if (reintentos && conn) { reintentos = 0; pintarEstado("Conectado a " + conn.nombre, true); }
+  let datos = false;
   for (const b of u8) {
     // Respuestas del ESP32 puente: van entre 0x1E y 0x1F y no son tramas del visor
     if (b === 0x1E) { espBuf = []; continue; }
     if (espBuf) { if (b === 0x1F) { respuestaESP(String.fromCharCode(...espBuf)); espBuf = null; } else espBuf.push(b); continue; }
+    datos = true;
     acum.push(b);
     const modo = modoSeparador();
     if ((modo === "crlf" && (b === 0x0D || b === 0x0A)) || (modo === "etx" && b === 0x03)) cerrarTrama();
     else if (modo === "stx" && b === 0x02 && acum.length > 1) { acum.pop(); cerrarTrama(); acum.push(0x02); }
     else if (modo === "largo" && acum.length >= (Number(regla.largoFijo) || 18)) cerrarTrama();
     else if (acum.length >= MAX_TRAMA) cerrarTrama();
+  }
+  if (datos) {
+    ultimoByte = Date.now();
+    if (reintentos && conn) { reintentos = 0; pintarEstado("Conectado a " + conn.nombre, true); }
   }
   clearTimeout(timerPausa);
   timerPausa = setTimeout(() => { if (acum.length) { if (regla.separador === "auto" && !sepDetectado) sepDetectado = "pausa"; if (["pausa", "auto"].includes(modoSeparador())) cerrarTrama(); } }, 120);
@@ -1970,6 +2055,9 @@ $("baDesconectar").onclick = () => desconectar();
 
 // ---- ESP32 puente ----
 function respuestaESP(txt) {
+  ultimaRespESP = Date.now();
+  if (conn) conn.espResponde = true;
+  if (pingESP && txt.startsWith("INFO") && Date.now() - pingESP < 4000) { pingESP = 0; return; }
   // Formato: INFO nombre=... ver=... baud=9600 fmt=8N1 inv=0 sim=0   |   OK ...   |   ERR ...
   if (txt.startsWith("INFO")) {
     const kv = Object.fromEntries(txt.split(/\s+/).slice(1).map(p => p.split("=")));

@@ -6,7 +6,7 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#ffffff",
+  "background_color": "#0f8a52",
   "theme_color": "#0b6b45",
   "lang": "es",
   "icons": [

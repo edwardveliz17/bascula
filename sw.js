@@ -1,6 +1,6 @@
 // Service worker de Báscula Ganadera: permite abrir la app sin internet.
 // Los DATOS los maneja Firebase (caché local + sincronización); este archivo guarda la APP.
-const CACHE = "bascula-app-v1";
+const CACHE = "bascula-app-v2";
 const LOCALES = ["./", "./index.html", "./manifest.json", "./icono-192.png", "./icono-512.png"];
 const FB = "https://www.gstatic.com/firebasejs/10.12.2/";
 const FIREBASE = [FB + "firebase-app.js", FB + "firebase-auth.js", FB + "firebase-firestore.js"];
