@@ -1,0 +1,224 @@
+rules_version = '2';
+
+// =====================================================================
+//  BÁSCULA GANADERA · REGLAS DE SEGURIDAD DE FIRESTORE
+//  Pegar en: Consola de Firebase → Firestore Database → Reglas → Publicar
+//
+//  Quién puede entrar:
+//   · Solo usuarios con sesión iniciada Y registrados en "usuarios"
+//     (documento = su correo en minúsculas) y activos.
+//   · Los "masters fijos" de config/roles (campo masters) entran siempre.
+//
+//  Roles (los mismos de la app):
+//   · operador:       pesar, sanidad, reproducción, mover animales, lotes, potreros
+//   · administrador:  además ventas, muertes, eliminar, importar, finca y programas
+//   · master:         todo, además usuarios, anular ventas, auditoría y respaldo
+// =====================================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Quién es el que pide ----------
+    function sesion() { return request.auth != null && request.auth.token.email is string; }
+    function correo() { return request.auth.token.email.lower(); }
+    function rutaPerfil() { return /databases/$(database)/documents/usuarios/$(correo()); }
+    function tienePerfil() { return exists(rutaPerfil()); }
+    function perfil() { return get(rutaPerfil()).data; }
+    function rutaRoles() { return /databases/$(database)/documents/config/roles; }
+    function masterFijo() {
+      return sesion() && exists(rutaRoles())
+        && (correo() in get(rutaRoles()).data.get('masters', [])
+            || request.auth.token.email in get(rutaRoles()).data.get('masters', []));
+    }
+    // "activo" puede venir como sí/no o como texto escrito a mano en la consola
+    function perfilActivo() {
+      return !(string(perfil().get('activo', true)).lower().trim() in ['false', 'no', 'inactivo', 'desactivado']);
+    }
+    function activo() { return sesion() && (masterFijo() || (tienePerfil() && perfilActivo())); }
+    function rol() {
+      return masterFijo() ? 'master' : string(perfil().get('rol', 'operador')).lower().trim();
+    }
+    function master() { return activo() && rol() == 'master'; }
+    function admin() { return activo() && rol() in ['master', 'administrador']; }
+
+    // ---------- Ayudas ----------
+    // Toda escritura de la app lleva la hora del servidor en "actualizado":
+    // la sincronización de los teléfonos depende de eso.
+    function sello() { return request.resource.data.get('actualizado', null) == request.time; }
+    function borrando() {
+      return request.resource.data.get('borrado', false) == true && resource.data.get('borrado', false) != true;
+    }
+    function cambia(campo) { return request.resource.data.get(campo, null) != resource.data.get(campo, null); }
+    function soloCampos(lista) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(lista); }
+    function texto(campo, max) {
+      return !(campo in request.resource.data) || (request.resource.data[campo] is string && request.resource.data[campo].size() <= max);
+    }
+    function numeroOk(campo, min, max) {
+      return !(campo in request.resource.data) || request.resource.data[campo] == null
+        || ((request.resource.data[campo] is int || request.resource.data[campo] is float)
+            && request.resource.data[campo] >= min && request.resource.data[campo] <= max);
+    }
+
+    // Escritura normal en una colección sincronizada:
+    // cualquiera activo escribe; borrar (lógico o real) solo administrador o master.
+    function escrituraBasica() { return activo() && sello() && (!borrando() || admin()); }
+
+    // =================================================================
+    //  CONFIGURACIÓN Y USUARIOS
+    // =================================================================
+    match /config/{id} {
+      allow read: if activo();
+      allow write: if false;               // solo desde la consola de Firebase
+    }
+
+    match /usuarios/{email} {
+      // Los usuarios activos ven la lista; cualquiera con sesión ve solo su propio perfil
+      // (así la app sabe si fue desactivado). Un extraño no ve los correos de nadie.
+      allow read: if activo() || (sesion() && email == correo());
+      allow create, update: if master() && sello()
+        && email == email.lower()
+        && request.resource.data.get('rol', 'operador') in ['master', 'administrador', 'operador']
+        // nadie se desactiva ni se quita el master a sí mismo por error
+        && (email != correo() || (request.resource.data.get('activo', true) == true && request.resource.data.get('rol', '') == 'master'));
+      allow delete: if master() && email != correo();
+    }
+
+    match /auditoria/{id} {
+      allow read: if master();
+      // Se registra a nombre propio y nunca se cambia ni se borra
+      allow create: if activo() && request.resource.data.get('usuario', '') is string
+        && request.resource.data.usuario.lower() == correo()
+        && texto('accion', 60);
+      allow update, delete: if false;
+    }
+
+    // =================================================================
+    //  ANIMALES
+    // =================================================================
+    match /animales/{id} {
+      allow read: if activo();
+      allow create: if activo() && sello()
+        && request.resource.data.get('arete', '') is string && request.resource.data.arete.size() > 0 && request.resource.data.arete.size() <= 40
+        // un animal nuevo nace activo; con otro estado solo lo carga admin (importación/respaldo)
+        && (request.resource.data.get('estado', 'activo') == 'activo' || admin())
+        && numeroOk('pesoActual', 0, 3000);
+      allow update: if escrituraBasica()
+        && numeroOk('pesoActual', 0, 3000)
+        && (!cambia('estado')
+            // muerte y venta: administrador o master
+            || (request.resource.data.estado in ['muerto', 'vendido'] && admin())
+            // revivir o anular una venta: solo master
+            || master());
+      allow delete: if admin();
+    }
+
+    // =================================================================
+    //  PESAJES
+    // =================================================================
+    match /pesadas/{id} {
+      allow read: if activo();
+      allow create: if activo()
+        && (request.resource.data.peso is int || request.resource.data.peso is float)
+        && request.resource.data.peso > 0 && request.resource.data.peso <= 3000
+        && request.resource.data.get('animalId', '') is string
+        // a nombre propio (el master puede restaurar pesadas de otros desde el respaldo)
+        && (request.resource.data.get('usuario', '').lower() == correo() || master())
+        // peso manual: lo autoriza quien lo registra, y debe ser master
+        // (o un administrador/operador en la carga inicial de animales)
+        && (request.resource.data.get('origen', 'bascula') != 'manual'
+            || (request.resource.data.get('autorizo', '').lower() == correo()
+                && (master() || request.resource.data.get('cargaInicial', false) == true)));
+      allow update: if false;              // un pesaje no se modifica
+      allow delete: if admin();            // deshacer una importación
+    }
+
+    match /sesiones/{id} {
+      allow read: if activo();
+      allow create, update: if activo() && (request.resource.data.get('usuario', '').lower() == correo() || master());
+      allow delete: if admin();
+    }
+
+    // =================================================================
+    //  LOTES, POTREROS, MOVIMIENTOS, REPRODUCCIÓN
+    // =================================================================
+    match /lotes/{id} {
+      allow read: if activo();
+      allow create: if activo() && sello() && texto('nombre', 80);
+      allow update: if escrituraBasica() && texto('nombre', 80);
+      allow delete: if admin();
+    }
+
+    match /potreros/{id} {
+      allow read: if activo();
+      allow create: if activo() && sello() && texto('nombre', 80);
+      allow update: if escrituraBasica() && texto('nombre', 80);
+      allow delete: if admin();
+    }
+
+    match /movimientos/{id} {
+      allow read: if activo();
+      allow create: if activo() && sello();
+      // el historial de movimientos no se edita; solo admin puede anular
+      allow update: if activo() && sello() && admin();
+      allow delete: if admin();
+    }
+
+    match /reproduccion/{id} {
+      allow read: if activo();
+      allow create: if activo() && sello();
+      allow update: if escrituraBasica();
+      allow delete: if admin();
+    }
+
+    // =================================================================
+    //  SANIDAD (incluye los programas de vacunación y la ficha de la finca)
+    // =================================================================
+    match /sanidad/{id} {
+      allow read: if activo();
+
+      // Ficha de la finca: documento "finca"
+      allow create, update: if id == 'finca' && admin() && sello()
+        && request.resource.data.get('clase', '') == 'finca'
+        && texto('nombre', 120) && texto('logo', 400000);
+
+      // Programas de vacunación: administrador o master
+      allow create: if id != 'finca' && activo() && sello()
+        && (request.resource.data.get('clase', '') != 'programa' || admin())
+        && request.resource.data.get('clase', '') != 'finca'
+        && numeroOk('costo', 0, 100000000);
+      allow update: if id != 'finca' && escrituraBasica()
+        && request.resource.data.get('clase', '') == resource.data.get('clase', '')
+        && (resource.data.get('clase', '') != 'programa' || admin())
+        && numeroOk('costo', 0, 100000000);
+      allow delete: if admin();
+    }
+
+    // =================================================================
+    //  VENTAS
+    // =================================================================
+    match /ventas/{id} {
+      allow read: if activo();
+      allow create: if admin() && sello();
+      // anular una venta (borrado lógico) o corregirla: solo master
+      allow update: if master() && sello();
+      allow delete: if master();
+    }
+
+    // =================================================================
+    //  CATÁLOGO DE BÁSCULAS (reglas de trama)
+    // =================================================================
+    match /reglas_trama/{id} {
+      allow read: if activo();
+      allow create: if activo() && sello()
+        && (request.resource.data.get('aprobada', false) != true || admin());
+      // aprobar o borrar: master/administrador, o el autor sobre su propia regla sin aprobarla
+      allow update: if activo() && sello()
+        && (admin() || (resource.data.get('autor', '').lower() == correo() && request.resource.data.get('aprobada', false) != true));
+      allow delete: if admin();
+    }
+
+    // Todo lo que no está arriba queda cerrado
+    match /{todo=**} {
+      allow read, write: if false;
+    }
+  }
+}

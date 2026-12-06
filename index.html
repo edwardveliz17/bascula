@@ -1175,7 +1175,19 @@ const fecha = ms => ms ? new Date(ms).toLocaleDateString("es-VE") : "—";
 const hoyISO = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const isoAms = s => s ? new Date(s + "T12:00:00").getTime() : null;
 const msAiso = ms => ms ? new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 10) : "";
-const errorGuardar = e => { console.error(e); alert("No se pudo guardar: " + e.message); };
+// Si las reglas de seguridad de Firebase rechazan algo, se explica en palabras claras
+const sinPermiso = e => e?.code === "permission-denied" || /insufficient permissions|PERMISSION_DENIED/i.test(e?.message || "");
+const errorGuardar = e => {
+  console.error(e);
+  if (sinPermiso(e)) return alert("⛔ Firebase no permitió este cambio: tu usuario no tiene permiso para hacerlo (o fue desactivado).\n\nSi crees que es un error, habla con el master. El cambio se deshará al sincronizar.");
+  alert("No se pudo guardar: " + e.message);
+};
+let avisoAcceso = false;
+function avisarSinAcceso(col) {
+  if (avisoAcceso || DEMO) return;
+  avisoAcceso = true;
+  alert(`⛔ Tu usuario no tiene acceso a los datos de la finca (${col}).\n\nPide al master que te registre en "Usuarios" con este mismo correo y que te deje ACTIVO.`);
+}
 
 // ---------------- Datos en memoria (se llenan en tiempo real) ----------------
 let usuario = "";
@@ -1236,7 +1248,7 @@ function maxActualizado(docs) {
 // se escuchan completas (no por cambios), así nunca se pierde un documento creado allí.
 const SINC_COMPLETAS = ["usuarios"];
 async function sincronizar(col) {
-  const err = e => console.warn("sync " + col, e);
+  const err = e => { console.warn("sync " + col, e); if (sinPermiso(e)) avisarSinAcceso(col); };
   if (SINC_COMPLETAS.includes(col)) {
     desuscribir.push(onSnapshot(collection(db, col), { includeMetadataChanges: true }, s => {
       tienda(col).clear(); s.forEach(d => aplicar(col, d.id, d.data())); pedirRefresco();
