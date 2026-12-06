@@ -535,6 +535,7 @@
         <button class="btn peq" id="btnMaternidad" style="background:#8E44AD">🍼 Ingresar a maternidad</button>
       </div>
       <div id="panelAvance"></div>
+      <div id="panelRezagados"></div>
       <div id="panelHospital"></div>
       <div id="panelMaternidad"></div>
       <div class="fila"><h3>Lotes</h3><button class="btn verde peq" id="btnNuevoLote">+ Lote</button></div>
@@ -2604,7 +2605,7 @@ function grafica(ps) {
 // ======================================================================
 function renderLotes() {
   const ls = [...lotes.values()].sort((a, b) => (a.tipo ? 1 : 0) - (b.tipo ? 1 : 0) || a.nombre.localeCompare(b.nombre));
-  renderHospital(); renderMaternidad(); renderMovs(); renderAvance(); renderPotreros(); verTabLotes(tabLotes);
+  renderHospital(); renderMaternidad(); renderMovs(); renderAvance(); renderRezagados(); renderPotreros(); verTabLotes(tabLotes);
   $("listaLotes").innerHTML = ls.length ? ls.map(l => {
     const an = [...animales.values()].filter(a => a.estado === "activo" && a.lote === l.id);
     const conPeso = an.filter(a => a.pesoActual != null);
@@ -2612,7 +2613,6 @@ function renderLotes() {
     const conGdp = an.filter(a => a.gdpTotal != null);
     const gdp = conGdp.length ? conGdp.reduce((s, a) => s + a.gdpTotal, 0) / conGdp.length : null;
     const listos = l.pesoObjetivo ? an.filter(a => a.pesoActual >= l.pesoObjetivo).length : null;
-    const bajos = gdp != null ? conGdp.filter(a => a.gdpTotal < gdp * 0.7).length : 0;
     return `<div class="card" ${l.tipo === "hospital" ? 'style="border-color:#b03a2e"' : l.tipo === "maternidad" ? 'style="border-color:#8E44AD"' : ""}>
       <div class="fila"><b>${l.tipo === "hospital" ? "🏥 " : l.tipo === "maternidad" ? "🍼 " : ""}${esc(l.nombre)}</b><button class="btn gris peq" data-editlote="${l.id}">Editar</button></div>
       <div class="sub">${l.etapa ? esc(ETAPAS[l.etapa] || l.etapa) + " · " : ""}Potrero: ${l.potrero ? `<b style="color:${EST_POT[estadoPotrero(l.potrero).estado].c}" data-pot="${l.potrero}">${esc(nombrePotrero(l.potrero))}</b>${estadoPotrero(l.potrero).dias != null ? ` (${estadoPotrero(l.potrero).dias} d)` : ""}` : "—"}${l.pesoObjetivo ? " · Venta: " + kg(l.pesoObjetivo) : ""}</div>
@@ -2623,7 +2623,7 @@ function renderLotes() {
         <div><b>${gdp == null ? "—" : num(gdp, 2)}</b><span>GDP prom.</span></div>
         <div><b>${listos == null ? "—" : listos}</b><span>Listos venta</span></div>
       </div>
-      ${bajos ? `<div style="margin-top:8px"><span class="chip amar">⚠ ${bajos} animal(es) ganan menos del 70% del promedio</span></div>` : ""}
+      ${(n => n ? `<div style="margin-top:8px"><span class="chip amar" data-rezagados="${l.id}" style="cursor:pointer">🐢 ${n} rezagado${n > 1 ? "s" : ""} ›</span></div>` : "")(candidatosRezago(l.id).lista.length)}
       ${(c => c.listos.length || c.rapidos.length ? `<div style="margin-top:8px"><span class="chip ok" data-avanzar="${l.id}" style="cursor:pointer">⬆️ ${c.listos.length + c.rapidos.length} para avanzar ›</span></div>` : "")(candidatosAvance(l.id))}
       <div class="dos" style="margin-top:10px"><button class="btn peq" data-verlote="${l.id}">Ver animales</button>${!l.tipo ? `<button class="btn gris peq" data-rotlote="${l.id}">🔄 Rotar</button>` : ""}</div>
     </div>`;
@@ -2640,6 +2640,8 @@ $("v-lotes").onclick = e => {
   if (t.dataset.clinico) formClinico(t.dataset.clinico);
   if (t.dataset.salmat) formSalidaMaternidad(t.dataset.salmat);
   if (t.dataset.ver) abrirDetalle(t.dataset.ver);
+  const rz = t.closest("[data-rezagados]");
+  if (rz) formRezagados(rz.dataset.rezagados);
   const pt = t.closest("[data-pot]"), av = t.closest("[data-avanzar]"), rl = t.closest("[data-rotlote]"), ro = t.closest("[data-rotar]");
   if (pt) verPotrero(pt.dataset.pot);
   if (av) formAvanzar(av.dataset.avanzar);
@@ -2660,6 +2662,7 @@ function formLote(id) {
       <div><label>Pasa al siguiente lote con (kg)</label><input id="lPaso" type="number" inputmode="decimal" placeholder="Ej: 300" value="${l.pesoPaso ?? ""}"></div>
       <div><label>Lote siguiente</label><select id="lSig"><option value="">—</option>${[...lotes.values()].filter(x => x.id !== id && !x.tipo).sort((a, b) => a.nombre.localeCompare(b.nombre)).map(x => `<option value="${x.id}" ${x.id === l.loteSiguiente ? "selected" : ""}>${esc(x.nombre)}</option>`).join("")}</select></div>
     </div>
+    <label>Los rezagados van al lote</label><select id="lRez"><option value="">— (el lote anterior, si hay)</option>${[...lotes.values()].filter(x => x.id !== id && x.tipo !== "hospital").sort((a, b) => a.nombre.localeCompare(b.nombre)).map(x => `<option value="${x.id}" ${x.id === l.loteRezagados ? "selected" : ""}>${esc(x.nombre)}</option>`).join("")}</select>
     <label>Peso objetivo de venta (kg)</label><input id="lObjetivo" type="number" inputmode="decimal" value="${l.pesoObjetivo ?? ""}">
     <label>Tipo de lote</label>
     <select id="lTipo"><option value="">Normal</option><option value="hospital" ${l.tipo === "hospital" ? "selected" : ""}>🏥 Hospital (enfermos / observación)</option><option value="maternidad" ${l.tipo === "maternidad" ? "selected" : ""}>🍼 Maternidad (madres con crías)</option></select>
@@ -2671,7 +2674,7 @@ function formLote(id) {
     const nombre = $("lNombre").value.trim();
     if (!nombre) return alert("El nombre es obligatorio.");
     const datos = { nombre, potrero: $("lPotrero").value, pesoObjetivo: $("lObjetivo").value ? Number($("lObjetivo").value) : null, tipo: $("lTipo").value,
-      etapa: $("lEtapa").value, pesoPaso: $("lPaso").value ? Number($("lPaso").value) : null, loteSiguiente: $("lSig").value };
+      etapa: $("lEtapa").value, pesoPaso: $("lPaso").value ? Number($("lPaso").value) : null, loteSiguiente: $("lSig").value, loteRezagados: $("lRez").value };
     if (id && l.potrero !== datos.potrero) registrarRotacion(id, l.potrero || "", datos.potrero, Date.now(), "Cambio desde editar lote");
     if (id) updateDoc(doc(db, "lotes", id), datos).catch(errorGuardar);
     else {
@@ -4444,9 +4447,9 @@ async function hojaBitacora(libro, a, venta, usados) {
 const UA = 450;   // kg de una unidad animal
 const TIPOS_MOV = {
   rotacion: "Rotación de potrero", cambio_lote: "Cambio de lote", hospital_ingreso: "Ingreso a hospital",
-  hospital_alta: "Alta de hospital", maternidad_ingreso: "Ingreso a maternidad", maternidad_salida: "Salida de maternidad", avance: "Avance de lote"
+  hospital_alta: "Alta de hospital", maternidad_ingreso: "Ingreso a maternidad", maternidad_salida: "Salida de maternidad", avance: "Avance de lote", rezago: "Cambio por rezago"
 };
-const ICONO_MOV = { rotacion: "🔄", cambio_lote: "↔️", hospital_ingreso: "🏥", hospital_alta: "✔", maternidad_ingreso: "🍼", maternidad_salida: "🍼", avance: "⬆️" };
+const ICONO_MOV = { rotacion: "🔄", cambio_lote: "↔️", hospital_ingreso: "🏥", hospital_alta: "✔", maternidad_ingreso: "🍼", maternidad_salida: "🍼", avance: "⬆️", rezago: "🐢" };
 
 // Devuelve el lote especial (hospital o maternidad); si no existe lo crea
 function loteEspecial(tipo) {
@@ -4538,6 +4541,88 @@ function candidatosAvance(loteId) {
   const listos = l.pesoPaso ? an.filter(a => a.pesoActual >= l.pesoPaso) : [];
   const rapidos = prom && conGdp.length >= 3 ? conGdp.filter(a => !listos.includes(a) && a.gdpTotal >= prom * 1.3 && (!l.pesoPaso || a.pesoActual >= l.pesoPaso * 0.85)) : [];
   return { listos, rapidos, prom };
+}
+
+// Animales que se quedan atrás en su lote
+function candidatosRezago(loteId) {
+  const l = lotes.get(loteId);
+  if (!l || l.tipo) return { lista: [], prom: null };
+  const ahora = Date.now(), an = [...animales.values()].filter(a => a.estado === "activo" && a.lote === loteId && a.pesoActual > 0);
+  const pos = an.filter(a => a.gdpTotal != null && a.gdpTotal > 0);
+  const prom = pos.length >= 3 ? pos.reduce((t, a) => t + a.gdpTotal, 0) / pos.length : null;
+  const lista = [];
+  an.forEach(a => {
+    const m = [], reciente = ahora - (a.fechaUltPeso || 0) < 60 * DIA;
+    if (reciente && a.gdpUltima != null && a.gdpUltima < 0) m.push({ t: "📉 bajó de peso en la última pesada", g: 3 });
+    if (prom && a.gdpTotal != null && a.gdpTotal < prom * 0.7) m.push({ t: `🐢 gana ${num((1 - Math.max(a.gdpTotal, 0) / prom) * 100, 0)}% menos que el lote`, g: 2 });
+    else if (prom && reciente && a.gdpUltima != null && a.gdpUltima >= 0 && a.gdpUltima < prom * 0.4) m.push({ t: "⏸️ casi no ganó peso en la última pesada", g: 1 });
+    if (!m.length) return;
+    const dias = l.pesoPaso && a.pesoActual < l.pesoPaso ? { yo: a.gdpTotal > 0 ? Math.ceil((l.pesoPaso - a.pesoActual) / a.gdpTotal) : null, lote: prom ? Math.ceil((l.pesoPaso - a.pesoActual) / prom) : null } : null;
+    lista.push({ a, m, g: Math.max(...m.map(x => x.g)), dias });
+  });
+  lista.sort((x, y) => y.g - x.g || (x.a.gdpTotal ?? 0) - (y.a.gdpTotal ?? 0));
+  return { lista, prom };
+}
+// Lote sugerido para los rezagados: el definido en el lote, o el lote anterior (el que pasa a este)
+const destinoRezago = l => l.loteRezagados || [...lotes.values()].find(x => !x.tipo && x.loteSiguiente === l.id)?.id || "";
+
+function renderRezagados() {
+  const filas = [...lotes.values()].filter(l => !l.tipo).map(l => ({ l, ...candidatosRezago(l.id) })).filter(x => x.lista.length);
+  $("panelRezagados").innerHTML = filas.length ? `<h3>🐢 Animales rezagados</h3>` + filas.map(x => {
+    const baj = x.lista.filter(r => r.m.some(m => m.g === 3)).length, d = destinoRezago(x.l);
+    return `<div class="card acc" style="padding:12px"><span class="ico" style="--c:#fff1d1">🐢</span>
+    <div style="flex:1;min-width:0"><b>${esc(x.l.nombre)}</b>${d ? ` → ${esc(nombreLote(d))}` : ""}
+      <div class="sub">${x.lista.length} se están quedando atrás${baj ? ` · <b style="color:var(--peligro)">${baj} bajaron de peso</b>` : ""}</div></div>
+    <button class="btn peq" style="flex:none;background:var(--grad-oro);color:#4a3500" data-rezagados="${x.l.id}">Revisar</button></div>`;
+  }).join("") : "";
+}
+
+function formRezagados(loteId) {
+  const normales = [...lotes.values()].filter(l => !l.tipo).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  if (!normales.length) return alert("Primero crea los lotes.");
+  loteId = loteId || normales.find(l => candidatosRezago(l.id).lista.length)?.id || normales[0].id;
+  abrirModal(`<h2>🐢 Animales rezagados</h2>
+    <label>Lote</label><select id="rzDe">${normales.map(l => `<option value="${l.id}" ${l.id === loteId ? "selected" : ""}>${esc(l.nombre)}</option>`).join("")}</select>
+    <div class="sub" id="rzInfo" style="margin-top:6px"></div>
+    <div class="fila" style="margin-top:10px"><span class="sub" id="rzCuenta"></span><button class="btn gris peq" id="rzTodos">Marcar todos</button></div>
+    <div id="rzLista" class="card" style="padding:4px 12px;margin-top:6px;max-height:42vh;overflow-y:auto"></div>
+    <label>Mover los marcados al lote</label><select id="rzA"></select>
+    <div class="sub" id="rzDestInfo" style="margin-top:6px"></div>
+    <div class="dos"><div><label>Fecha</label><input id="rzFecha" type="date" value="${hoyISO()}"></div><div><label>Motivo</label><input id="rzMotivo" value="Bajo desarrollo"></div></div>
+    <button class="btn" id="rzOk" style="background:var(--grad-oro);color:#4a3500">Mover</button><button class="btn gris" id="rzNo">Cancelar</button>`);
+  const marcados = new Set();
+  const pintar = nuevo => {
+    const id = $("rzDe").value, l = lotes.get(id), c = candidatosRezago(id);
+    if (nuevo) { marcados.clear(); c.lista.filter(r => r.g >= 2).forEach(r => marcados.add(r.a.id)); }
+    $("rzInfo").innerHTML = c.prom ? `GDP promedio del lote: <b style="color:var(--texto)">${num(c.prom, 2)} kg/día</b>${l.pesoPaso ? ` · pasan con ${kg(l.pesoPaso)}` : ""}` : "Hacen falta al menos 3 animales con GDP para comparar.";
+    $("rzLista").innerHTML = c.lista.length ? c.lista.map(r => `<div class="avz"><input type="checkbox" data-id="${r.a.id}" ${marcados.has(r.a.id) ? "checked" : ""} style="width:22px;height:22px;margin:0;flex:none;box-shadow:none">
+      <div style="flex:1;min-width:0"><b>${esc(r.a.arete)}</b>${r.a.nombre ? " · " + esc(r.a.nombre) : ""} <span class="sub">${kg(r.a.pesoActual)} · GDP ${gdpTxt(r.a.gdpTotal)}</span>
+        <div>${r.m.map(m => `<span class="chip ${m.g === 3 ? "mal" : "amar"}" style="margin:4px 4px 0 0">${m.t}</span>`).join("")}</div>
+        ${r.dias ? `<div class="sub" style="margin-top:3px">${r.dias.yo != null ? `Llegaría a ${kg(l.pesoPaso)} en ~${r.dias.yo} días` : `A este ritmo no llega a ${kg(l.pesoPaso)}`}${r.dias.lote != null ? ` (al ritmo del lote: ~${r.dias.lote})` : ""}</div>` : ""}</div>
+      <button type="button" class="btn gris peq" style="flex:none;padding:8px 10px" data-hosp="${r.a.id}" title="Ingresar al hospital">🏥</button></div>`).join("")
+      : '<div class="vacio">✔ Ningún animal rezagado en este lote.</div>';
+    const dests = [...lotes.values()].filter(x => x.id !== id && x.tipo !== "hospital").sort((a, b) => a.nombre.localeCompare(b.nombre));
+    const def = nuevo ? destinoRezago(l) : $("rzA").value;
+    $("rzA").innerHTML = '<option value="">— Elige —</option>' + dests.map(x => `<option value="${x.id}" ${x.id === def ? "selected" : ""}>${esc(x.nombre)}${x.id === destinoRezago(l) ? " (sugerido)" : ""}</option>`).join("");
+    destInfo(); cuenta();
+  };
+  const cuenta = () => { $("rzCuenta").textContent = marcados.size + " marcados"; $("rzOk").textContent = marcados.size ? `Mover ${marcados.size} animal${marcados.size > 1 ? "es" : ""}` : "Mover"; };
+  const destInfo = () => { const d = lotes.get($("rzA").value); $("rzDestInfo").innerHTML = d ? `Potrero de ${esc(d.nombre)}: <b style="color:var(--texto)">${esc(nombrePotrero(d.potrero))}</b>` : "Define en el lote a dónde van sus rezagados (Editar lote) para que aparezca solo."; };
+  $("rzDe").onchange = () => pintar(true);
+  $("rzA").onchange = destInfo;
+  $("rzTodos").onclick = () => { candidatosRezago($("rzDe").value).lista.forEach(r => marcados.add(r.a.id)); pintar(false); };
+  $("rzLista").onchange = e => { const id = e.target.dataset.id; if (id) { e.target.checked ? marcados.add(id) : marcados.delete(id); cuenta(); } };
+  $("rzLista").onclick = e => { const b = e.target.closest("[data-hosp]"); if (b) { cerrarModal(); formHospital([b.dataset.hosp], "Bajo de peso"); } };
+  $("rzNo").onclick = cerrarModal;
+  $("rzOk").onclick = () => {
+    if (!marcados.size) return alert("Marca al menos un animal.");
+    const dest = $("rzA").value;
+    if (!dest) return alert("Elige el lote al que se mueven.");
+    const f = $("rzFecha").value === hoyISO() ? Date.now() : (isoAms($("rzFecha").value) || Date.now());
+    const n = moverAnimales([...marcados], dest, { tipo: "rezago", motivo: $("rzMotivo").value.trim() || "Bajo desarrollo", fechaMs: f });
+    cerrarModal(); alert(`✔ ${n} animal(es) movidos a ${nombreLote(dest)}.`); refrescar();
+  };
+  pintar(true);
 }
 
 // ---------- Pestañas de la vista ----------
@@ -4898,7 +4983,7 @@ function formMoverAnimales(pre, destinoTipo) {
   pintar();
 }
 
-function formHospital(pre) {
+function formHospital(pre, motivo) {
   const ya = pre.filter(id => enHospital(animales.get(id)));
   pre = pre.filter(id => !ya.includes(id));
   if (ya.length === 1 && !pre.length) return formClinico(ya[0], true);
@@ -4932,6 +5017,7 @@ function formHospital(pre) {
     lista.add(a.id); $("hoArete").value = ""; pintar();
   };
   $("hoTrat").onchange = () => $("hoTratBox").classList.toggle("oculto", !$("hoTrat").checked);
+  if (motivo) $("hoMotivo").value = motivo;
   activarMedicinas("hoMed");
   $("hoNo").onclick = cerrarModal;
   $("hoOk").onclick = () => {
@@ -5564,6 +5650,8 @@ function calcularAlertas() {
   const potSob = [...potreros.values()].filter(p => estadoPotrero(p.id).sobrecarga);
   if (potSob.length) add("media", "⚖️", `Potreros sobrecargados: ${potSob.map(p => `${p.nombre} (${num(estadoPotrero(p.id).ua, 1)} UA/ha)`).join(", ")}`, "lotes:potreros", "pot_sobre");
   const avz = [...lotes.values()].filter(l => !l.tipo).map(l => ({ l, c: candidatosAvance(l.id) })).filter(x => x.c.listos.length);
+  const rzg = [...lotes.values()].filter(l => !l.tipo).map(l => ({ l, n: candidatosRezago(l.id).lista.filter(r => r.g >= 2).length })).filter(x => x.n);
+  if (rzg.length) add("media", "🐢", `Animales rezagados (crecen mucho menos que su lote): ${rzg.map(x => `${x.n} en ${x.l.nombre}`).join(", ")}`, "lotes", "rezagados");
   if (avz.length) add("buena", "⬆️", `Animales listos para pasar de lote: ${avz.map(x => `${x.c.listos.length} de ${x.l.nombre}${x.l.loteSiguiente ? " → " + nombreLote(x.l.loteSiguiente) : ""}`).join(", ")}`, "lotes", "avance");
   if (puede("catalogoAprobar")) { const pc = [...mapReglas.values()].filter(c => !c.aprobada).length; if (pc) add("media", "📚", `${pc} regla(s) de báscula pendientes de aprobar`, "bascula", "cat_pend"); }
   if (puede("respaldo")) {
