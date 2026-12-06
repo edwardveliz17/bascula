@@ -2985,7 +2985,11 @@ function retiroHasta(animalId) {
 // Una próxima aplicación está cumplida si después se registró el mismo producto a esos animales
 let indiceProd = null, indiceVersion = null;
 // true si el registro era para animales que ya no están (muertos o vendidos): no se les programa nada más
-const sinVivos = r => (r.animales || []).length > 0 && !(r.animales || []).some(id => animales.get(id)?.estado === "activo");
+const sinVivos = r => {
+  if ((r.animales || []).length) return !r.animales.some(id => animales.get(id)?.estado === "activo");
+  if ((r.aretes || []).length) return !r.aretes.some(ar => buscarArete(ar)?.estado === "activo");   // registros viejos sin ids
+  return false;
+};
 function proximaCumplida(r) {
   if (indiceVersion !== sanidad) {   // índice por producto, se rehace solo cuando cambia la lista
     indiceProd = new Map();
