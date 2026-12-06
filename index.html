@@ -2615,6 +2615,7 @@ $("v-lotes").onclick = e => {
   if (t.dataset.editlote) formLote(t.dataset.editlote);
   if (t.dataset.editpot) formPotrero(t.dataset.editpot);
   if (t.dataset.alta) formAlta(t.dataset.alta);
+  if (t.dataset.tratar) formTratar(t.dataset.tratar);
   if (t.dataset.salmat) formSalidaMaternidad(t.dataset.salmat);
   if (t.dataset.ver) abrirDetalle(t.dataset.ver);
   if (t.dataset.verlote) { ir("animales"); $("filtroLote").value = t.dataset.verlote; $("filtroEstado").value = "activo"; renderAnimales(); }
@@ -4385,8 +4386,10 @@ function renderHospital() {
     return `<div class="card" style="border-color:#b03a2e"><div class="fila"><b>${esc(a.arete)}${a.nombre ? " · " + esc(a.nombre) : ""}</b>
       <span class="chip ${d > 7 ? "mal" : "amar"}">${d != null ? d + " día" + (d === 1 ? "" : "s") : "—"}</span></div>
       <div class="sub">${esc(a.hospital?.motivo || "Sin motivo")}${a.hospital?.diagnostico ? " · " + esc(a.hospital.diagnostico) : ""}</div>
-      <div class="sub">Viene de: ${esc(nombreLote(a.loteAnterior))}${trat.length ? " · Tratamientos: " + trat.map(t => esc(t.producto)).join(", ") : ""}</div>
+      <div class="sub">Viene de: ${esc(nombreLote(a.loteAnterior))}</div>
+      ${trat.length ? `<div style="margin-top:8px">${[...trat].sort((x, y) => y.fechaMs - x.fechaMs).map(t => `<span class="chip" style="margin:0 6px 6px 0">💊 ${esc(t.producto)}${t.dosis ? " · " + esc(t.dosis) : ""} <span style="font-weight:400;opacity:.7">${fecha(t.fechaMs)}</span></span>`).join("")}</div>` : ""}
       ${retiroHasta(a.id) ? `<div class="sub">Retiro hasta ${fecha(retiroHasta(a.id))}</div>` : ""}
+      <button class="btn peq" style="width:100%;margin-top:8px" data-tratar="${a.id}">💉 Aplicar tratamiento</button>
       <div class="dos" style="margin-top:8px"><button class="btn verde peq" data-alta="${a.id}">✔ Dar de alta</button><button class="btn gris peq" data-ver="${a.id}">Ver ficha</button></div></div>`;
   }).join("") : "";
 }
@@ -4515,11 +4518,7 @@ function formHospital(pre) {
     </div>
     <label>Diagnóstico / síntomas</label><input id="hoDiag" placeholder="Ej: fiebre, diarrea, neumonía...">
     <label class="chk" style="color:var(--texto);font-size:15px;margin-top:12px"><input type="checkbox" id="hoTrat"> 💉 Registrar tratamiento ahora</label>
-    <div id="hoTratBox" class="oculto">
-      <div class="dos"><div><label>Producto</label><input id="hoProd"></div><div><label>Dosis</label><input id="hoDosis"></div></div>
-      <div class="dos"><div><label>Días de retiro</label><input id="hoRet" type="number" inputmode="numeric"></div><div><label>Costo ($)</label><input id="hoCosto" type="number" inputmode="decimal"></div></div>
-      <label>Próxima aplicación</label><input id="hoProx" type="date">
-    </div>
+    <div id="hoTratBox" class="oculto">${cajaMedicinas("hoMed")}</div>
     <button class="btn rojo" id="hoOk">Ingresar al hospital</button><button class="btn gris" id="hoNo">Cancelar</button>`);
   const pintar = () => {
     $("hoLista").innerHTML = lista.size ? [...lista].map(id => { const a = animales.get(id); return `<span class="chip" style="margin:0 6px 6px 0;padding:6px 10px">${esc(a.arete)} <b data-q="${id}" style="cursor:pointer">✕</b></span>`; }).join("") : '<div class="sub">Agrega uno o varios aretes.</div>';
@@ -4533,24 +4532,94 @@ function formHospital(pre) {
     lista.add(a.id); $("hoArete").value = ""; pintar();
   };
   $("hoTrat").onchange = () => $("hoTratBox").classList.toggle("oculto", !$("hoTrat").checked);
+  activarMedicinas("hoMed");
   $("hoNo").onclick = cerrarModal;
   $("hoOk").onclick = () => {
     if (!lista.size && $("hoArete").value.trim()) $("hoMas").click();
     if (!lista.size) return alert("Agrega al menos un animal.");
-    if ($("hoTrat").checked && !$("hoProd").value.trim()) return alert("Indica el producto del tratamiento.");
+    const meds = $("hoTrat").checked ? leerMedicinas("hoMed") : [];
+    if (meds === null) return;
+    if ($("hoTrat").checked && !meds.length) return alert("Indica al menos un medicamento del tratamiento.");
     const f = $("hoFecha").value === hoyISO() ? Date.now() : (isoAms($("hoFecha").value) || Date.now());
     const ids = [...lista], hosp = loteEspecial("hospital");
     moverAnimales(ids, hosp, { motivo: $("hoMotivo").value, detalle: $("hoDiag").value.trim(), fechaMs: f });
-    if ($("hoTrat").checked) {
-      setDoc(doc(collection(db, "sanidad")), {
-        aplicaA: "animal", loteId: "", animales: ids, aretes: ids.map(id => animales.get(id).arete), tipo: "tratamiento", producto: $("hoProd").value.trim(),
-        dosis: $("hoDosis").value.trim(), fechaMs: f, proximaMs: isoAms($("hoProx").value), retiroDias: Number($("hoRet").value) || 0,
-        costo: Number($("hoCosto").value) || 0, notas: "Hospital: " + $("hoMotivo").value + ($("hoDiag").value.trim() ? " · " + $("hoDiag").value.trim() : ""), usuario, creadoMs: Date.now()
-      }).catch(errorGuardar);
-    }
+    if (meds.length) guardarTratamiento(ids, meds, f, "Hospital: " + $("hoMotivo").value + ($("hoDiag").value.trim() ? " · " + $("hoDiag").value.trim() : ""));
     cerrarModal(); refrescar();
   };
   pintar();
+}
+
+// ---------- Tratamientos con varios medicamentos ----------
+// Cada medicamento se guarda como un registro de sanidad propio (así el retiro, las próximas
+// aplicaciones, los costos y el Excel siguen funcionando igual), unidos por el mismo "tratamientoId".
+const VIAS = [["", "—"], ["IM", "IM (intramuscular)"], ["SC", "SC (subcutánea)"], ["IV", "IV (intravenosa)"], ["Oral", "Oral"], ["Tópica", "Tópica"], ["Intramamaria", "Intramamaria"], ["Otra vía", "Otra"]];
+function filaMedicina(n) {
+  return `<div class="card med" style="margin-top:10px;padding:12px">
+    <div class="fila"><b class="medN">💊 Medicamento ${n}</b><button type="button" class="btn gris peq medQuitar" aria-label="Quitar medicamento">✕</button></div>
+    <label>Producto *</label><input class="mProd" placeholder="Ej: Oxitetraciclina, Flunixin...">
+    <div class="dos"><div><label>Dosis</label><input class="mDosis" placeholder="Ej: 10 ml"></div>
+      <div><label>Vía</label><select class="mVia">${VIAS.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></div></div>
+    <div class="dos"><div><label>Días de retiro</label><input class="mRet" type="number" inputmode="numeric" placeholder="0"></div>
+      <div><label>Costo ($)</label><input class="mCosto" type="number" inputmode="decimal"></div></div>
+    <label>Próxima aplicación</label><input class="mProx" type="date">
+  </div>`;
+}
+function cajaMedicinas(id) {
+  return `<div id="${id}">${filaMedicina(1)}</div>
+    <button type="button" class="btn gris" id="${id}Mas">➕ Agregar otro medicamento</button>`;
+}
+function activarMedicinas(id) {
+  const caja = $(id);
+  const numerar = () => caja.querySelectorAll(".med").forEach((m, i, todas) => {
+    m.querySelector(".medN").textContent = "💊 Medicamento " + (i + 1);
+    m.querySelector(".medQuitar").classList.toggle("oculto", todas.length === 1);
+  });
+  $(id + "Mas").onclick = () => {
+    caja.insertAdjacentHTML("beforeend", filaMedicina(caja.querySelectorAll(".med").length + 1));
+    numerar(); caja.lastElementChild.querySelector(".mProd").focus();
+  };
+  caja.onclick = e => { if (e.target.closest(".medQuitar")) { e.target.closest(".med").remove(); numerar(); } };
+  numerar();
+}
+// Devuelve la lista de medicamentos; null si hay un error (ya se avisó)
+function leerMedicinas(id) {
+  const meds = [];
+  for (const m of $(id).querySelectorAll(".med")) {
+    const v = c => m.querySelector(c).value.trim();
+    const algo = v(".mDosis") || v(".mRet") || v(".mCosto") || v(".mProx") || v(".mVia");
+    if (!v(".mProd")) { if (algo) { alert("Falta el nombre de un medicamento."); m.querySelector(".mProd").focus(); return null; } continue; }
+    meds.push({ producto: v(".mProd"), dosis: [v(".mDosis"), v(".mVia")].filter(Boolean).join(" · "),
+      retiroDias: Number(v(".mRet")) || 0, costo: Number(v(".mCosto")) || 0, proximaMs: isoAms(v(".mProx")) });
+  }
+  return meds;
+}
+function guardarTratamiento(ids, meds, fechaMs, notas) {
+  const tratamientoId = doc(collection(db, "sanidad")).id;
+  meds.forEach(m => setDoc(doc(collection(db, "sanidad")), {
+    aplicaA: "animal", loteId: "", animales: ids, aretes: ids.map(id => animales.get(id).arete), tipo: "tratamiento",
+    ...m, fechaMs, notas: notas + (meds.length > 1 ? ` · Tratamiento de ${meds.length} medicamentos` : ""),
+    tratamientoId, usuario, creadoMs: Date.now()
+  }).catch(errorGuardar));
+}
+// Aplicar un tratamiento (uno o varios medicamentos) a un animal que ya está en el hospital
+function formTratar(id) {
+  const a = animales.get(id);
+  abrirModal(`<h2>💉 Tratamiento · ${esc(a.arete)}${a.nombre ? " · " + esc(a.nombre) : ""}</h2>
+    <div class="sub">${esc(a.hospital?.motivo || "")}${a.hospital?.diagnostico ? " · " + esc(a.hospital.diagnostico) : ""}</div>
+    <label>Fecha</label><input id="trFecha" type="date" value="${hoyISO()}">
+    ${cajaMedicinas("trMed")}
+    <label>Notas</label><input id="trNotas" placeholder="Ej: evolución, temperatura...">
+    <button class="btn verde" id="trOk">Guardar tratamiento</button><button class="btn gris" id="trNo">Cancelar</button>`);
+  activarMedicinas("trMed");
+  $("trNo").onclick = cerrarModal;
+  $("trOk").onclick = () => {
+    const meds = leerMedicinas("trMed");
+    if (meds === null) return;
+    if (!meds.length) return alert("Indica al menos un medicamento.");
+    const f = $("trFecha").value === hoyISO() ? Date.now() : (isoAms($("trFecha").value) || Date.now());
+    guardarTratamiento([id], meds, f, "Hospital: " + (a.hospital?.motivo || "") + ($("trNotas").value.trim() ? " · " + $("trNotas").value.trim() : ""));
+    cerrarModal(); refrescar();
+  };
 }
 
 function formAlta(id) {
