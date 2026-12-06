@@ -302,6 +302,22 @@
   #splash .marca img { animation: flotar 2.4s ease-in-out infinite; }
   @keyframes flotar { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
 
+  /* --- Mapa de potreros --- */
+  .potGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .pot { position: relative; overflow: hidden; margin: 0; padding: 14px 12px 12px; }
+  .pot::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 6px; background: var(--c); }
+  .pot::after { content: ""; position: absolute; width: 90px; height: 90px; right: -34px; bottom: -40px; border-radius: 50%; background: var(--c); opacity: .1; }
+  .pot b { display: block; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pot .est { display: inline-block; margin-top: 6px; font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 999px; color: #fff; background: var(--c); }
+  .pot .barra { height: 8px; margin-top: 8px; }
+  .pot .barra div { background: var(--c); box-shadow: none; }
+  .pot .sub { font-size: 12px; margin-top: 4px; }
+  .punto-c { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin: 0 4px 0 10px; vertical-align: middle; }
+  .acc { display: flex; gap: 12px; align-items: center; }
+  .acc .ico { flex: none; width: 40px; height: 40px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 20px; background: var(--c); }
+  .avz { display: flex; align-items: center; gap: 10px; padding: 10px 4px; border-bottom: 1px solid var(--linea); margin: 0; color: var(--texto); font-size: 15px; font-weight: 400; }
+  .avz:last-child { border-bottom: 0; }
+
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -510,20 +526,32 @@
   <!-- ---------- LOTES ---------- -->
   <section class="vista" id="v-lotes">
     <h2>Lotes, potreros y movimientos</h2>
-    <div class="dos">
-      <button class="btn peq" id="btnRotar">🔄 Rotar lote de potrero</button>
-      <button class="btn peq" id="btnMoverAn">↔️ Mover animales</button>
-      <button class="btn rojo peq" id="btnHospital">🏥 Ingresar a hospital</button>
-      <button class="btn peq" id="btnMaternidad" style="background:#8E44AD">🍼 Ingresar a maternidad</button>
+    <div class="segmento" id="ltTabs" style="margin:0 auto 14px"><button data-t="lotes" class="on">🐄 Lotes</button><button data-t="potreros">🌾 Potreros</button><button data-t="movs">↔️ Movim.</button></div>
+    <div id="ltLotes">
+      <div class="dos">
+        <button class="btn peq" id="btnAvanzar">⬆️ Avanzar animales</button>
+        <button class="btn peq" id="btnMoverAn">↔️ Mover animales</button>
+        <button class="btn rojo peq" id="btnHospital">🏥 Ingresar a hospital</button>
+        <button class="btn peq" id="btnMaternidad" style="background:#8E44AD">🍼 Ingresar a maternidad</button>
+      </div>
+      <div id="panelAvance"></div>
+      <div id="panelHospital"></div>
+      <div id="panelMaternidad"></div>
+      <div class="fila"><h3>Lotes</h3><button class="btn verde peq" id="btnNuevoLote">+ Lote</button></div>
+      <div id="listaLotes"></div>
     </div>
-    <div id="panelHospital"></div>
-    <div id="panelMaternidad"></div>
-    <div class="fila"><h3>Lotes</h3><button class="btn verde peq" id="btnNuevoLote">+ Lote</button></div>
-    <div id="listaLotes"></div>
-    <div class="fila"><h3>Potreros y corrales</h3><button class="btn verde peq" id="btnNuevoPotrero">+ Potrero</button></div>
-    <div id="listaPotreros"></div>
-    <h3>Últimos movimientos</h3>
-    <div id="listaMovs"></div>
+    <div id="ltPotreros" class="oculto">
+      <div class="stats" id="potResumen"></div>
+      <div id="potAcciones"></div>
+      <div class="fila"><h3>Mapa de potreros</h3><button class="btn verde peq" id="btnNuevoPotrero">+ Potrero</button></div>
+      <div class="sub" id="potLeyenda" style="margin:-4px 2px 10px"></div>
+      <div id="listaPotreros" class="potGrid"></div>
+      <button class="btn" id="btnRotar">🔄 Rotar un lote de potrero</button>
+    </div>
+    <div id="ltMovs" class="oculto">
+      <h3>Últimos movimientos</h3>
+      <div id="listaMovs"></div>
+    </div>
   </section>
 
   <!-- ---------- REPRODUCCIÓN ---------- -->
@@ -2576,7 +2604,7 @@ function grafica(ps) {
 // ======================================================================
 function renderLotes() {
   const ls = [...lotes.values()].sort((a, b) => (a.tipo ? 1 : 0) - (b.tipo ? 1 : 0) || a.nombre.localeCompare(b.nombre));
-  renderHospital(); renderMaternidad(); renderMovs();
+  renderHospital(); renderMaternidad(); renderMovs(); renderAvance(); renderPotreros(); verTabLotes(tabLotes);
   $("listaLotes").innerHTML = ls.length ? ls.map(l => {
     const an = [...animales.values()].filter(a => a.estado === "activo" && a.lote === l.id);
     const conPeso = an.filter(a => a.pesoActual != null);
@@ -2587,7 +2615,8 @@ function renderLotes() {
     const bajos = gdp != null ? conGdp.filter(a => a.gdpTotal < gdp * 0.7).length : 0;
     return `<div class="card" ${l.tipo === "hospital" ? 'style="border-color:#b03a2e"' : l.tipo === "maternidad" ? 'style="border-color:#8E44AD"' : ""}>
       <div class="fila"><b>${l.tipo === "hospital" ? "🏥 " : l.tipo === "maternidad" ? "🍼 " : ""}${esc(l.nombre)}</b><button class="btn gris peq" data-editlote="${l.id}">Editar</button></div>
-      <div class="sub">Potrero: ${esc(nombrePotrero(l.potrero))}${l.pesoObjetivo ? " · Peso objetivo: " + kg(l.pesoObjetivo) : ""}</div>
+      <div class="sub">${l.etapa ? esc(ETAPAS[l.etapa] || l.etapa) + " · " : ""}Potrero: ${l.potrero ? `<b style="color:${EST_POT[estadoPotrero(l.potrero).estado].c}" data-pot="${l.potrero}">${esc(nombrePotrero(l.potrero))}</b>${estadoPotrero(l.potrero).dias != null ? ` (${estadoPotrero(l.potrero).dias} d)` : ""}` : "—"}${l.pesoObjetivo ? " · Venta: " + kg(l.pesoObjetivo) : ""}</div>
+      ${l.pesoPaso || l.loteSiguiente ? `<div class="sub">⬆️ Pasa${l.loteSiguiente ? " a <b style='color:var(--texto)'>" + esc(nombreLote(l.loteSiguiente)) + "</b>" : ""}${l.pesoPaso ? " con " + kg(l.pesoPaso) : ""}</div>` : ""}
       <div class="stats">
         <div><b>${an.length}</b><span>Animales</span></div>
         <div><b>${num(prom)}</b><span>Peso prom.</span></div>
@@ -2595,22 +2624,11 @@ function renderLotes() {
         <div><b>${listos == null ? "—" : listos}</b><span>Listos venta</span></div>
       </div>
       ${bajos ? `<div style="margin-top:8px"><span class="chip amar">⚠ ${bajos} animal(es) ganan menos del 70% del promedio</span></div>` : ""}
-      <button class="btn peq" style="margin-top:10px" data-verlote="${l.id}">Ver animales</button>
+      ${(c => c.listos.length || c.rapidos.length ? `<div style="margin-top:8px"><span class="chip ok" data-avanzar="${l.id}" style="cursor:pointer">⬆️ ${c.listos.length + c.rapidos.length} para avanzar ›</span></div>` : "")(candidatosAvance(l.id))}
+      <div class="dos" style="margin-top:10px"><button class="btn peq" data-verlote="${l.id}">Ver animales</button>${!l.tipo ? `<button class="btn gris peq" data-rotlote="${l.id}">🔄 Rotar</button>` : ""}</div>
     </div>`;
   }).join("") : '<div class="vacio">Todavía no hay lotes.</div>';
 
-  const ps = [...potreros.values()].sort((a, b) => (a.tipo === "corral" ? 1 : 0) - (b.tipo === "corral" ? 1 : 0) || a.nombre.localeCompare(b.nombre));
-  $("listaPotreros").innerHTML = ps.length ? ps.map(p => {
-    const e = estadoPotrero(p.id);
-    const chip = e.ocupado
-      ? `<span class="chip ok">Ocupado${e.dias != null ? " · " + e.dias + " días" : ""}</span>`
-      : `<span class="chip ${e.listo ? "amar" : ""}">${e.dias != null ? "En descanso · " + e.dias + " días" : "Libre"}${e.listo ? " · listo" : ""}</span>`;
-    return `<div class="card"><div class="fila"><b>${p.tipo === "corral" ? "🚧 " : "🌾 "}${esc(p.nombre)}</b><button class="btn gris peq" data-editpot="${p.id}">Editar</button></div>
-      <div style="margin-top:4px">${chip}</div>
-      <div class="sub" style="margin-top:4px">${p.hectareas ? num(p.hectareas, 1) + " ha · " : ""}Lotes: ${e.lotes.length ? e.lotes.map(l => esc(l.nombre)).join(", ") : "ninguno"}${e.animales ? " · " + e.animales + " animales" : ""}</div>
-      ${e.ua != null ? `<div class="sub">Carga: <b style="color:var(--texto)">${num(e.ua, 2)} UA/ha</b> (${num(e.kg)} kg en pie)</div>` : ""}
-      ${p.descanso ? `<div class="sub">Descanso recomendado: ${p.descanso} días</div>` : ""}</div>`;
-  }).join("") : '<div class="vacio">Todavía no hay potreros.</div>';
 }
 
 $("v-lotes").onclick = e => {
@@ -2622,6 +2640,11 @@ $("v-lotes").onclick = e => {
   if (t.dataset.clinico) formClinico(t.dataset.clinico);
   if (t.dataset.salmat) formSalidaMaternidad(t.dataset.salmat);
   if (t.dataset.ver) abrirDetalle(t.dataset.ver);
+  const pt = t.closest("[data-pot]"), av = t.closest("[data-avanzar]"), rl = t.closest("[data-rotlote]"), ro = t.closest("[data-rotar]");
+  if (pt) verPotrero(pt.dataset.pot);
+  if (av) formAvanzar(av.dataset.avanzar);
+  if (rl) formRotar(rl.dataset.rotlote);
+  if (ro) { const [l, d] = ro.dataset.rotar.split("|"); formRotar(l, d); }
   if (t.dataset.verlote) { ir("animales"); $("filtroLote").value = t.dataset.verlote; $("filtroEstado").value = "activo"; renderAnimales(); }
 };
 $("btnNuevoLote").onclick = () => formLote(null);
@@ -2632,6 +2655,11 @@ function formLote(id) {
   abrirModal(`<h2>${id ? "Editar lote" : "Nuevo lote"}</h2>
     <label>Nombre *</label><input id="lNombre" value="${esc(l.nombre)}">
     <label>Potrero</label><select id="lPotrero">${opcionesPotrero(l.potrero)}</select>
+    <label>Etapa</label><select id="lEtapa">${Object.entries(ETAPAS).map(([k, v]) => `<option value="${k}" ${k === (l.etapa || "") ? "selected" : ""}>${v}</option>`).join("")}</select>
+    <div class="dos">
+      <div><label>Pasa al siguiente lote con (kg)</label><input id="lPaso" type="number" inputmode="decimal" placeholder="Ej: 300" value="${l.pesoPaso ?? ""}"></div>
+      <div><label>Lote siguiente</label><select id="lSig"><option value="">—</option>${[...lotes.values()].filter(x => x.id !== id && !x.tipo).sort((a, b) => a.nombre.localeCompare(b.nombre)).map(x => `<option value="${x.id}" ${x.id === l.loteSiguiente ? "selected" : ""}>${esc(x.nombre)}</option>`).join("")}</select></div>
+    </div>
     <label>Peso objetivo de venta (kg)</label><input id="lObjetivo" type="number" inputmode="decimal" value="${l.pesoObjetivo ?? ""}">
     <label>Tipo de lote</label>
     <select id="lTipo"><option value="">Normal</option><option value="hospital" ${l.tipo === "hospital" ? "selected" : ""}>🏥 Hospital (enfermos / observación)</option><option value="maternidad" ${l.tipo === "maternidad" ? "selected" : ""}>🍼 Maternidad (madres con crías)</option></select>
@@ -2642,10 +2670,15 @@ function formLote(id) {
   $("lGuardar").onclick = () => {
     const nombre = $("lNombre").value.trim();
     if (!nombre) return alert("El nombre es obligatorio.");
-    const datos = { nombre, potrero: $("lPotrero").value, pesoObjetivo: $("lObjetivo").value ? Number($("lObjetivo").value) : null, tipo: $("lTipo").value };
+    const datos = { nombre, potrero: $("lPotrero").value, pesoObjetivo: $("lObjetivo").value ? Number($("lObjetivo").value) : null, tipo: $("lTipo").value,
+      etapa: $("lEtapa").value, pesoPaso: $("lPaso").value ? Number($("lPaso").value) : null, loteSiguiente: $("lSig").value };
     if (id && l.potrero !== datos.potrero) registrarRotacion(id, l.potrero || "", datos.potrero, Date.now(), "Cambio desde editar lote");
     if (id) updateDoc(doc(db, "lotes", id), datos).catch(errorGuardar);
-    else setDoc(doc(collection(db, "lotes")), datos).catch(errorGuardar);
+    else {
+      const ref = doc(collection(db, "lotes"));
+      setDoc(ref, datos).catch(errorGuardar);
+      if (datos.potrero) registrarRotacion(ref.id, "", datos.potrero, Date.now(), "Lote nuevo");
+    }
     cerrarModal();
   };
   if ($("lBorrar")) $("lBorrar").onclick = () => {
@@ -2663,7 +2696,16 @@ function formPotrero(id) {
       <div><label>Tipo</label><select id="pTipo"><option value="potrero">🌾 Potrero</option><option value="corral" ${p.tipo === "corral" ? "selected" : ""}>🚧 Corral</option></select></div>
       <div><label>Hectáreas</label><input id="pHa" type="number" inputmode="decimal" value="${p.hectareas ?? ""}"></div>
     </div>
-    <label>Días de descanso recomendados</label><input id="pDesc" type="number" inputmode="numeric" placeholder="Ej: 30" value="${p.descanso ?? ""}">
+    <label>Pasto / forraje</label><input id="pPasto" placeholder="Ej: Brachiaria, Estrella, Guinea" value="${esc(p.pasto)}">
+    <div class="dos">
+      <div><label>Días de descanso</label><input id="pDesc" type="number" inputmode="numeric" placeholder="Ej: 30" value="${p.descanso ?? ""}"></div>
+      <div><label>Días máx. de ocupación</label><input id="pOcup" type="number" inputmode="numeric" placeholder="Ej: 5" value="${p.ocupacionMax ?? ""}"></div>
+    </div>
+    <label>Capacidad de carga (UA/ha)</label><input id="pCap" type="number" inputmode="decimal" step="0.1" placeholder="Ej: 1.5 · una UA = 450 kg" value="${p.capacidadUA ?? ""}">
+    ${(() => { if (!id) return ""; const e = estadoPotrero(id), hay = movimientos.some(m => m.tipo === "rotacion" && (m.aPotrero === id || m.dePotrero === id));
+      return hay ? "" : e.ocupado ? `<label>Ocupado desde</label><input id="pDesde" type="date" value="${p.ocupadoDesdeMs ? new Date(p.ocupadoDesdeMs).toISOString().slice(0, 10) : ""}">`
+        : `<label>Descansando desde (último pastoreo)</label><input id="pDesde" type="date" value="${p.ultimoPastoreoMs ? new Date(p.ultimoPastoreoMs).toISOString().slice(0, 10) : ""}">`; })()}
+    <label>Notas</label><input id="pNotas" placeholder="Ej: tiene bebedero, sombra al fondo" value="${esc(p.notas)}">
     <button class="btn verde" id="pGuardar">Guardar</button>
     ${id && puede("borrar") ? '<button class="btn rojo" id="pBorrar">Eliminar potrero</button>' : ""}
     <button class="btn gris" id="pCancelar">Cancelar</button>`);
@@ -2671,10 +2713,13 @@ function formPotrero(id) {
   $("pGuardar").onclick = () => {
     const nombre = $("pNombre").value.trim();
     if (!nombre) return alert("El nombre es obligatorio.");
-    const datos = { nombre, hectareas: $("pHa").value ? Number($("pHa").value) : null, tipo: $("pTipo").value, descanso: $("pDesc").value ? Number($("pDesc").value) : null };
+    const n = id => $(id).value ? Number($(id).value) : null;
+    const datos = { nombre, hectareas: n("pHa"), tipo: $("pTipo").value, descanso: n("pDesc"), ocupacionMax: n("pOcup"), capacidadUA: n("pCap"),
+      pasto: $("pPasto").value.trim(), notas: $("pNotas").value.trim() };
+    if ($("pDesde")) datos[id && estadoPotrero(id).ocupado ? "ocupadoDesdeMs" : "ultimoPastoreoMs"] = isoAms($("pDesde").value) || null;
     if (id) updateDoc(doc(db, "potreros", id), datos).catch(errorGuardar);
     else setDoc(doc(collection(db, "potreros")), datos).catch(errorGuardar);
-    cerrarModal();
+    cerrarModal(); if (id) setTimeout(() => verPotrero(id), 100);
   };
   if ($("pBorrar")) $("pBorrar").onclick = () => {
     if ([...lotes.values()].some(l => l.potrero === id)) return alert("No se puede eliminar: hay lotes asignados a este potrero.");
@@ -3632,14 +3677,16 @@ async function armarExcel() {
     const filas = [...potreros.values()].sort((a, b) => a.nombre.localeCompare(b.nombre)).map(p => {
       const e = estadoPotrero(p.id);
       return [p.nombre, p.tipo === "corral" ? "Corral" : "Potrero", p.hectareas ?? null, e.ocupado ? "Ocupado" : "En descanso", e.lotes.map(l => l.nombre).join(", "),
-        e.animales, e.kg || null, e.ua, e.ocupado ? e.dias : null, !e.ocupado ? e.dias : null, p.descanso ?? null, !e.ocupado && e.listo ? "SÍ" : ""];
+        e.animales, e.kg || null, e.ua, e.ocupado ? e.dias : null, !e.ocupado ? e.dias : null, p.descanso ?? null, !e.ocupado && e.listo ? "SÍ" : "",
+        p.ocupacionMax ?? null, e.rotar ? "SÍ" : "", p.capacidadUA ?? null, p.pasto || "", e.ev ? COND_PASTO[e.ev.condicion] : ""];
     });
     const cols = [{ t: "Potrero", w: 18, b: 1 }, { t: "Tipo", w: 10 }, { t: "Hectáreas", w: 10, tipo: "dec" }, { t: "Estado", w: 12, b: 1, h: "center" }, { t: "Lotes", w: 22, wrap: 1 },
       { t: "Animales", w: 10, tipo: "num" }, { t: "Kg en pie", w: 12, tipo: "kg" }, { t: "Carga (UA/ha)", w: 11, tipo: "dec" }, { t: "Días ocupado", w: 10, tipo: "num" },
-      { t: "Días en descanso", w: 10, tipo: "num" }, { t: "Descanso recomendado", w: 11, tipo: "num" }, { t: "Listo para pastoreo", w: 10, h: "center" }];
+      { t: "Días en descanso", w: 10, tipo: "num" }, { t: "Descanso recomendado", w: 11, tipo: "num" }, { t: "Listo para pastoreo", w: 10, h: "center" },
+      { t: "Ocupación máx. (días)", w: 11, tipo: "num" }, { t: "Toca rotar", w: 9, h: "center", b: 1 }, { t: "Capacidad (UA/ha)", w: 11, tipo: "dec" }, { t: "Pasto", w: 14 }, { t: "Estado del pasto", w: 12 }];
     tablaExcel(libro, "Potreros", "7A6420", "POTREROS Y CORRALES (HOY)", sub, cols, filas, {
-      resaltar: f => f[11] === "SÍ" ? PAL.verde : f[3] === "Ocupado" ? "FFF6D6" : null, barras: [[7, "F4B183"]],
-      totales: [`${filas.length} potreros`, "", filas.reduce((t, f) => t + (f[2] || 0), 0), `${filas.filter(f => f[3] === "Ocupado").length} ocupados`, "", filas.reduce((t, f) => t + f[5], 0), filas.reduce((t, f) => t + (f[6] || 0), 0), "", "", "", "", ""]
+      resaltar: f => f[13] === "SÍ" ? PAL.rojo : f[11] === "SÍ" ? PAL.verde : f[3] === "Ocupado" ? "FFF6D6" : null, barras: [[7, "F4B183"]],
+      totales: [`${filas.length} potreros`, "", filas.reduce((t, f) => t + (f[2] || 0), 0), `${filas.filter(f => f[3] === "Ocupado").length} ocupados`, "", filas.reduce((t, f) => t + f[5], 0), filas.reduce((t, f) => t + (f[6] || 0), 0), "", "", "", "", "", "", `${filas.filter(f => f[13] === "SÍ").length} por rotar`, "", "", ""]
     });
   }
 
@@ -4397,9 +4444,9 @@ async function hojaBitacora(libro, a, venta, usados) {
 const UA = 450;   // kg de una unidad animal
 const TIPOS_MOV = {
   rotacion: "Rotación de potrero", cambio_lote: "Cambio de lote", hospital_ingreso: "Ingreso a hospital",
-  hospital_alta: "Alta de hospital", maternidad_ingreso: "Ingreso a maternidad", maternidad_salida: "Salida de maternidad"
+  hospital_alta: "Alta de hospital", maternidad_ingreso: "Ingreso a maternidad", maternidad_salida: "Salida de maternidad", avance: "Avance de lote"
 };
-const ICONO_MOV = { rotacion: "🔄", cambio_lote: "↔️", hospital_ingreso: "🏥", hospital_alta: "✔", maternidad_ingreso: "🍼", maternidad_salida: "🍼" };
+const ICONO_MOV = { rotacion: "🔄", cambio_lote: "↔️", hospital_ingreso: "🏥", hospital_alta: "✔", maternidad_ingreso: "🍼", maternidad_salida: "🍼", avance: "⬆️" };
 
 // Devuelve el lote especial (hospital o maternidad); si no existe lo crea
 function loteEspecial(tipo) {
@@ -4435,6 +4482,238 @@ function moverAnimales(ids, destino, op = {}) {
   return n;
 }
 
+// ---------- Control de potreros ----------
+const EST_POT = {
+  ocupado: { c: "#1aa35c", t: "Ocupado" }, rotar: { c: "#e2533f", t: "Toca rotar" }, descanso: { c: "#f0a500", t: "En descanso" },
+  listo: { c: "#2f7fd6", t: "Listo" }, libre: { c: "#8a9a90", t: "Libre" }, corral: { c: "#8e44ad", t: "Corral" }
+};
+const COND_PASTO = { 1: "Muy malo", 2: "Malo", 3: "Regular", 4: "Bueno", 5: "Excelente" };
+const LABORES_POT = { evaluacion: "📋 Evaluación del pasto", fertilizacion: "🧪 Fertilización", chapeo: "✂️ Chapeo / desmalezado", fumigacion: "💨 Fumigación / control de malezas",
+  resiembra: "🌱 Siembra / resiembra", riego: "💧 Riego", cerca: "🔧 Cercas / bebederos", otro: "📝 Otro" };
+const ETAPAS = { "": "—", cria: "Cría / becerros", destete: "Destete", levante: "Levante", desarrollo: "Desarrollo", ceba: "Ceba / engorde", vacas: "Vacas", toros: "Toros", otro: "Otro" };
+function ultimaEvaluacion(p) { return [...(p?.registros || [])].filter(r => r.condicion).sort((a, b) => b.fechaMs - a.fechaMs)[0] || null; }
+const kgLote = id => [...animales.values()].filter(a => a.estado === "activo" && a.lote === id).reduce((t, a) => t + (a.pesoActual || 0), 0);
+
+// Ordena los potreros de mejor a peor destino para un lote
+function sugerirPotreros(loteId) {
+  const l = lotes.get(loteId), kg = kgLote(loteId);
+  return [...potreros.values()].filter(p => p.tipo !== "corral" && p.id !== l?.potrero).map(p => {
+    const e = estadoPotrero(p.id), ua = p.hectareas && kg ? kg / UA / p.hectareas : null;
+    const cabe = !(p.capacidadUA && ua != null && ua > p.capacidadUA);
+    const r = [];
+    let score = 0;
+    if (e.ocupado) { score -= 1000; r.push("ocupado por " + e.lotes.map(x => x.nombre).join(", ")); }
+    else {
+      if (e.listo) { score += 500; r.push("descansado"); }
+      if (e.dias != null) { score += Math.min(e.dias, 120); r.push(e.dias + " días de descanso" + (p.descanso ? ` de ${p.descanso}` : "")); }
+      if (p.descanso && e.dias != null && e.dias < p.descanso) score -= (p.descanso - e.dias) * 5;
+    }
+    if (ua != null) r.push(`quedaría con ${num(ua, 1)} UA/ha${p.capacidadUA ? ` (capacidad ${num(p.capacidadUA, 1)})` : ""}`);
+    if (!cabe) { score -= 300; r.push("⚠ sobrecargado"); }
+    if (e.ev) { score += (e.ev.condicion - 3) * 30; r.push("pasto " + COND_PASTO[e.ev.condicion].toLowerCase()); }
+    return { p, e, ua, cabe, score, motivo: r.join(" · ") };
+  }).sort((a, b) => b.score - a.score);
+}
+
+// Historial de ocupaciones de un potrero (a partir de las rotaciones)
+function ocupacionesPotrero(pid) {
+  const rot = movimientos.filter(m => m.tipo === "rotacion").sort((a, b) => a.fechaMs - b.fechaMs);
+  const out = [];
+  rot.forEach(m => {
+    if (m.aPotrero !== pid) return;
+    const sal = rot.find(x => x.loteId === m.loteId && x.fechaMs > m.fechaMs);
+    out.push({ loteId: m.loteId, desde: m.fechaMs, hasta: sal ? sal.fechaMs : null, cantidad: m.cantidad || 0 });
+  });
+  out.forEach((o, i) => { const sig = out[i + 1]; o.descansoDespues = o.hasta && sig ? Math.max(0, Math.round((sig.desde - o.hasta) / DIA)) : null; });
+  return out.reverse();
+}
+
+// Animales que pueden pasar al siguiente lote
+function candidatosAvance(loteId) {
+  const l = lotes.get(loteId);
+  if (!l || l.tipo) return { listos: [], rapidos: [] };
+  const an = [...animales.values()].filter(a => a.estado === "activo" && a.lote === loteId && a.pesoActual > 0);
+  const conGdp = an.filter(a => a.gdpTotal != null && a.gdpTotal > 0);
+  const prom = conGdp.length ? conGdp.reduce((t, a) => t + a.gdpTotal, 0) / conGdp.length : null;
+  const listos = l.pesoPaso ? an.filter(a => a.pesoActual >= l.pesoPaso) : [];
+  const rapidos = prom && conGdp.length >= 3 ? conGdp.filter(a => !listos.includes(a) && a.gdpTotal >= prom * 1.3 && (!l.pesoPaso || a.pesoActual >= l.pesoPaso * 0.85)) : [];
+  return { listos, rapidos, prom };
+}
+
+// ---------- Pestañas de la vista ----------
+let tabLotes = "lotes";
+function verTabLotes(t) {
+  tabLotes = t;
+  $("ltTabs").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
+  $("ltLotes").classList.toggle("oculto", t !== "lotes"); $("ltPotreros").classList.toggle("oculto", t !== "potreros"); $("ltMovs").classList.toggle("oculto", t !== "movs");
+}
+$("ltTabs").onclick = e => { const b = e.target.closest("[data-t]"); if (b) verTabLotes(b.dataset.t); };
+
+function renderPotreros() {
+  const ps = [...potreros.values()].sort((a, b) => (a.tipo === "corral" ? 1 : 0) - (b.tipo === "corral" ? 1 : 0) || a.nombre.localeCompare(b.nombre, "es", { numeric: true }));
+  const es = new Map(ps.map(p => [p.id, estadoPotrero(p.id)]));
+  const pot = ps.filter(p => p.tipo !== "corral"), ha = pot.reduce((t, p) => t + (p.hectareas || 0), 0);
+  const kgOc = pot.reduce((t, p) => t + es.get(p.id).kg, 0);
+  const cuenta = k => pot.filter(p => es.get(p.id).estado === k).length;
+  $("potResumen").innerHTML = `<div><b>${num(ha, 1)}</b><span>Hectáreas</span></div><div><b>${cuenta("ocupado") + cuenta("rotar")}</b><span>Ocupados</span></div>
+    <div><b>${cuenta("descanso")}</b><span>En descanso</span></div><div><b>${cuenta("listo")}</b><span>Listos</span></div>
+    <div><b>${ha && kgOc ? num(kgOc / UA / ha, 2) : "—"}</b><span>UA/ha total</span></div>`;
+  $("potResumen").style.gridTemplateColumns = "repeat(5, 1fr)";
+  $("potLeyenda").innerHTML = Object.values(EST_POT).map(v => `<span class="punto-c" style="background:${v.c}"></span>${v.t}`).join("");
+
+  // Acciones pendientes
+  const acc = [];
+  ps.forEach(p => {
+    const e = es.get(p.id);
+    if (e.rotar) e.lotes.forEach(l => {
+      const s = sugerirPotreros(l.id)[0];
+      acc.push({ c: "#ffe1dc", i: "🔄", t: `<b>Rotar ${esc(l.nombre)}</b>: lleva ${e.dias} días en ${esc(p.nombre)} (máx ${p.ocupacionMax})`,
+        sub: s && !s.e.ocupado ? `💡 Mejor destino: <b>${esc(s.p.nombre)}</b> · ${esc(s.motivo)}` : "No hay potreros libres: revisa el plan de rotación",
+        btn: s && !s.e.ocupado ? `<button class="btn verde peq" style="flex:none" data-rotar="${l.id}|${s.p.id}">Rotar</button>` : "" });
+    });
+    else if (e.ocupado && p.ocupacionMax && e.dias != null && e.dias >= p.ocupacionMax - 1)
+      acc.push({ c: "#fff1d1", i: "⏳", t: `${esc(e.lotes.map(l => l.nombre).join(", "))} sale de <b>${esc(p.nombre)}</b> mañana`, sub: `${e.dias} de ${p.ocupacionMax} días de ocupación`, btn: "" });
+    if (e.sobrecarga) acc.push({ c: "#fff1d1", i: "⚖️", t: `<b>${esc(p.nombre)}</b> sobrecargado: ${num(e.ua, 2)} UA/ha`, sub: `Capacidad ${num(p.capacidadUA, 1)} UA/ha · ${e.animales} animales, ${num(e.kg)} kg`, btn: "" });
+    if (e.ocupado && e.ev && e.ev.condicion <= 2) acc.push({ c: "#fff1d1", i: "🌾", t: `Pasto ${COND_PASTO[e.ev.condicion].toLowerCase()} en <b>${esc(p.nombre)}</b>`, sub: `Evaluado el ${fecha(e.ev.fechaMs)}: considera rotar antes`, btn: "" });
+  });
+  $("potAcciones").innerHTML = acc.length ? `<h3>⚡ Para hacer</h3>` + acc.map(a => `<div class="card acc" style="padding:12px"><span class="ico" style="--c:${a.c}">${a.i}</span>
+    <div style="flex:1;min-width:0"><div style="font-size:14.5px">${a.t}</div><div class="sub" style="margin-top:3px">${a.sub}</div></div>${a.btn}</div>`).join("") : "";
+
+  $("listaPotreros").innerHTML = ps.length ? ps.map(p => {
+    const e = es.get(p.id), st = EST_POT[e.estado];
+    const lin = e.ocupado ? `${e.dias != null ? e.dias + " día" + (e.dias === 1 ? "" : "s") : "—"}${p.ocupacionMax ? " / máx " + p.ocupacionMax : ""}`
+      : e.dias != null ? `${e.dias} días de descanso${p.descanso ? " / " + p.descanso : ""}` : "Sin datos de descanso";
+    return `<div class="card click pot" data-pot="${p.id}" style="--c:${st.c}">
+      <b>${p.tipo === "corral" ? "🚧" : "🌾"} ${esc(p.nombre)}</b>
+      <div class="sub">${p.hectareas ? num(p.hectareas, 1) + " ha" : "— ha"}${p.pasto ? " · " + esc(p.pasto) : ""}</div>
+      <span class="est">${st.t}</span>
+      ${e.progreso != null ? `<div class="barra"><div style="width:${Math.min(100, e.progreso * 100)}%"></div></div>` : ""}
+      <div class="sub">${lin}</div>
+      ${e.ocupado ? `<div class="sub" style="color:var(--texto)">🐄 ${esc(e.lotes.map(l => l.nombre).join(", "))} · ${e.animales}</div>` : ""}
+      ${e.ua != null ? `<div class="sub" style="${e.sobrecarga ? "color:var(--peligro);font-weight:700" : ""}">${num(e.ua, 2)} UA/ha${p.capacidadUA ? " / " + num(p.capacidadUA, 1) : ""}</div>` : ""}
+      ${e.ev ? `<div class="sub">Pasto: ${COND_PASTO[e.ev.condicion]}</div>` : ""}
+    </div>`;
+  }).join("") : '<div class="vacio" style="grid-column:1/-1">Todavía no hay potreros. Crea el primero con "+ Potrero".</div>';
+}
+
+function verPotrero(id) {
+  const p = potreros.get(id); if (!p) return;
+  const e = estadoPotrero(id), st = EST_POT[e.estado], oc = ocupacionesPotrero(id);
+  const hechas = oc.filter(o => o.hasta), promOc = hechas.length ? hechas.reduce((t, o) => t + (o.hasta - o.desde) / DIA, 0) / hechas.length : null;
+  const desc = oc.filter(o => o.descansoDespues != null), promDesc = desc.length ? desc.reduce((t, o) => t + o.descansoDespues, 0) / desc.length : null;
+  const regs = [...(p.registros || [])].sort((a, b) => b.fechaMs - a.fechaMs);
+  const costo = regs.filter(r => r.fechaMs >= Date.now() - 365 * DIA).reduce((t, r) => t + (r.costo || 0), 0);
+  abrirModal(`<div class="fila"><h2 style="margin:0">${p.tipo === "corral" ? "🚧" : "🌾"} ${esc(p.nombre)}</h2><button class="btn gris peq" id="vpEditar">Editar</button></div>
+    <div style="margin-top:8px"><span class="chip" style="background:${st.c};color:#fff">${st.t}</span>${e.sobrecarga ? ' <span class="chip mal">Sobrecargado</span>' : ""}</div>
+    <div class="sub" style="margin-top:8px">${p.hectareas ? num(p.hectareas, 1) + " ha" : "Hectáreas sin definir"}${p.pasto ? " · " + esc(p.pasto) : ""}${p.descanso ? ` · descanso ${p.descanso} d` : ""}${p.ocupacionMax ? ` · ocupación máx ${p.ocupacionMax} d` : ""}${p.capacidadUA ? ` · capacidad ${num(p.capacidadUA, 1)} UA/ha` : ""}</div>
+    ${p.notas ? `<div class="sub">${esc(p.notas)}</div>` : ""}
+    <div class="card" style="margin-top:12px">
+      ${e.ocupado ? `<b>🐄 ${esc(e.lotes.map(l => l.nombre).join(", "))}</b><div class="sub">${e.animales} animales · ${num(e.kg)} kg en pie${e.dias != null ? ` · ${e.dias} días aquí` : ""}</div>
+        ${e.ua != null ? `<div class="sub">Carga: <b style="color:${e.sobrecarga ? "var(--peligro)" : "var(--texto)"}">${num(e.ua, 2)} UA/ha</b>${p.capacidadUA ? " de " + num(p.capacidadUA, 1) : ""}</div>${p.capacidadUA ? `<div class="barra"><div style="width:${Math.min(100, e.ua / p.capacidadUA * 100)}%;${e.sobrecarga ? "background:var(--grad-rojo)" : ""}"></div></div>` : ""}` : ""}
+        ${e.lotes.map(l => `<button class="btn peq" style="width:100%;margin-top:10px" data-rotlote="${l.id}">🔄 Sacar ${esc(l.nombre)} de aquí</button>`).join("")}`
+      : `<b>${e.dias != null ? `Descansando hace ${e.dias} días` : "Libre"}</b>${p.descanso ? `<div class="sub">${e.listo ? "✔ Ya cumplió el descanso recomendado" : e.dias != null ? `Faltan ${p.descanso - e.dias} días para el descanso recomendado` : ""}</div>` : ""}
+        ${p.tipo !== "corral" ? '<button class="btn verde peq" style="width:100%;margin-top:10px" id="vpMeter">➡️ Meter un lote aquí</button>' : ""}`}
+    </div>
+    <div class="stats"><div><b>${oc.length}</b><span>Ocupaciones</span></div><div><b>${promOc == null ? "—" : num(promOc, 0)}</b><span>Días ocup. prom.</span></div>
+      <div><b>${promDesc == null ? "—" : num(promDesc, 0)}</b><span>Días desc. prom.</span></div><div><b>$${num(costo)}</b><span>Labores 12 m</span></div></div>
+    <div class="fila"><h3>Labores y evaluaciones</h3><button class="btn verde peq" id="vpReg">+ Registro</button></div>
+    ${regs.length ? regs.slice(0, 15).map(r => `<div class="card" style="padding:10px 12px;margin-bottom:8px"><div class="fila"><b style="font-size:14px">${LABORES_POT[r.tipo] || r.tipo}</b><span class="sub">${fecha(r.fechaMs)}</span></div>
+      ${r.condicion ? `<div class="sub">Pasto: <b style="color:var(--texto)">${COND_PASTO[r.condicion]}</b>${r.altura ? ` · ${r.altura} cm` : ""}</div>` : ""}
+      ${r.producto ? `<div class="sub">${esc(r.producto)}</div>` : ""}${r.notas ? `<div class="sub">${esc(r.notas)}</div>` : ""}${r.costo ? `<div class="sub">Costo: $${num(r.costo, 2)}</div>` : ""}</div>`).join("") : '<div class="vacio">Sin registros todavía.</div>'}
+    <h3>Historial de ocupación</h3>
+    ${oc.length ? `<table><tr><th>Lote</th><th>Entró</th><th>Días</th><th>Descanso</th></tr>${oc.slice(0, 15).map(o => `<tr><td><b>${esc(nombreLote(o.loteId))}</b>${o.cantidad ? `<br><span class="sub">${o.cantidad} anim.</span>` : ""}</td><td>${fecha(o.desde)}</td>
+      <td>${Math.round(((o.hasta || Date.now()) - o.desde) / DIA)}${o.hasta ? "" : " (actual)"}</td><td>${o.descansoDespues != null ? o.descansoDespues + " d" : "—"}</td></tr>`).join("")}</table>` : '<div class="vacio">Todavía no hay rotaciones registradas en este potrero.</div>'}
+    <button class="btn gris" id="vpCerrar">Cerrar</button>`);
+  $("vpCerrar").onclick = cerrarModal;
+  $("vpEditar").onclick = () => formPotrero(id);
+  $("vpReg").onclick = () => formRegistroPot(id);
+  if ($("vpMeter")) $("vpMeter").onclick = () => formRotar(null, id);
+  $("modalBody").querySelectorAll("[data-rotlote]").forEach(b => b.onclick = () => formRotar(b.dataset.rotlote));
+}
+
+function formRegistroPot(id) {
+  const p = potreros.get(id);
+  abrirModal(`<h2>📋 Registro · ${esc(p.nombre)}</h2>
+    <div class="dos"><div><label>Tipo</label><select id="rpTipo">${Object.entries(LABORES_POT).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div>
+      <div><label>Fecha</label><input id="rpFecha" type="date" value="${hoyISO()}"></div></div>
+    <div class="dos"><div><label>Estado del pasto</label><select id="rpCond"><option value="">—</option>${Object.entries(COND_PASTO).reverse().map(([k, v]) => `<option value="${k}">${k} · ${v}</option>`).join("")}</select></div>
+      <div><label>Altura del pasto (cm)</label><input id="rpAlt" type="number" inputmode="numeric"></div></div>
+    <label>Producto / cantidad</label><input id="rpProd" placeholder="Ej: Urea 2 sacos/ha">
+    <label>Costo ($)</label><input id="rpCosto" type="number" inputmode="decimal">
+    <label>Notas</label><input id="rpNotas">
+    <button class="btn verde" id="rpOk">Guardar</button><button class="btn gris" id="rpNo">Cancelar</button>`);
+  $("rpNo").onclick = () => verPotrero(id);
+  $("rpOk").onclick = () => {
+    if ($("rpTipo").value === "evaluacion" && !$("rpCond").value) return alert("En una evaluación indica el estado del pasto.");
+    const r = { tipo: $("rpTipo").value, fechaMs: isoAms($("rpFecha").value) || Date.now(), condicion: Number($("rpCond").value) || null, altura: Number($("rpAlt").value) || null,
+      producto: $("rpProd").value.trim(), costo: Number($("rpCosto").value) || 0, notas: $("rpNotas").value.trim(), usuario };
+    const registros = [...(p.registros || []), r].slice(-150);
+    updateDoc(doc(db, "potreros", id), { registros }).catch(errorGuardar);
+    p.registros = registros; renderLotes(); verPotrero(id);
+  };
+}
+
+// ---------- Avance de animales entre lotes ----------
+function renderAvance() {
+  const filas = [...lotes.values()].filter(l => !l.tipo).map(l => ({ l, ...candidatosAvance(l.id) })).filter(x => x.listos.length || x.rapidos.length);
+  $("panelAvance").innerHTML = filas.length ? `<h3>⬆️ Animales para avanzar</h3>` + filas.map(x => `<div class="card acc" style="padding:12px"><span class="ico" style="--c:#dff3e4">⬆️</span>
+    <div style="flex:1;min-width:0"><b>${esc(x.l.nombre)}</b>${x.l.loteSiguiente ? ` → ${esc(nombreLote(x.l.loteSiguiente))}` : ""}
+      <div class="sub">${x.listos.length ? `${x.listos.length} llegaron a ${kg(x.l.pesoPaso)}` : ""}${x.listos.length && x.rapidos.length ? " · " : ""}${x.rapidos.length ? `🚀 ${x.rapidos.length} crecen mucho más rápido que el lote` : ""}</div></div>
+    <button class="btn verde peq" style="flex:none" data-avanzar="${x.l.id}">Revisar</button></div>`).join("") : "";
+}
+
+function formAvanzar(loteId) {
+  const normales = [...lotes.values()].filter(l => !l.tipo).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  if (!normales.length) return alert("Primero crea los lotes.");
+  loteId = loteId || normales.find(l => { const c = candidatosAvance(l.id); return c.listos.length || c.rapidos.length; })?.id || normales[0].id;
+  abrirModal(`<h2>⬆️ Avanzar animales</h2>
+    <label>Del lote</label><select id="avDe">${normales.map(l => `<option value="${l.id}" ${l.id === loteId ? "selected" : ""}>${esc(l.nombre)}</option>`).join("")}</select>
+    <div class="sub" id="avInfo" style="margin-top:6px"></div>
+    <div class="fila" style="margin-top:10px"><span class="sub" id="avCuenta"></span><button class="btn gris peq" id="avTodos">Ver todos</button></div>
+    <div id="avLista" class="card" style="padding:4px 12px;margin-top:6px;max-height:40vh;overflow-y:auto"></div>
+    <label>Pasan al lote</label><select id="avA"></select>
+    <div class="sub" id="avDestInfo" style="margin-top:6px"></div>
+    <label>Fecha</label><input id="avFecha" type="date" value="${hoyISO()}">
+    <button class="btn verde" id="avOk">Avanzar</button><button class="btn gris" id="avNo">Cancelar</button>`);
+  let todos = false;
+  const marcados = new Set();
+  const pintar = (nuevoLote) => {
+    const id = $("avDe").value, l = lotes.get(id), c = candidatosAvance(id);
+    if (nuevoLote) { marcados.clear(); c.listos.forEach(a => marcados.add(a.id)); todos = false; }
+    $("avInfo").innerHTML = `${ETAPAS[l.etapa || ""] !== "—" ? esc(ETAPAS[l.etapa]) + " · " : ""}${l.pesoPaso ? `Pasan con <b style="color:var(--texto)">${kg(l.pesoPaso)}</b>` : "Este lote no tiene peso de paso (edítalo para definirlo)"}${c.prom ? ` · GDP prom. ${num(c.prom, 2)} kg/día` : ""}`;
+    const sugeridos = [...c.listos, ...c.rapidos];
+    const lista = todos ? [...animales.values()].filter(a => a.estado === "activo" && a.lote === id).sort((a, b) => (b.pesoActual || 0) - (a.pesoActual || 0)) : sugeridos;
+    $("avLista").innerHTML = lista.length ? lista.map(a => {
+      const listo = c.listos.includes(a), rap = c.rapidos.includes(a);
+      const faltan = l.pesoPaso && a.gdpTotal > 0 && a.pesoActual < l.pesoPaso ? Math.ceil((l.pesoPaso - a.pesoActual) / a.gdpTotal) : null;
+      return `<label class="avz"><input type="checkbox" data-id="${a.id}" ${marcados.has(a.id) ? "checked" : ""} style="width:22px;height:22px;margin:0;flex:none;box-shadow:none">
+        <span style="flex:1;min-width:0"><b>${esc(a.arete)}</b>${a.nombre ? " · " + esc(a.nombre) : ""} <span class="sub">${kg(a.pesoActual)} · GDP ${gdpTxt(a.gdpTotal)}</span><br>
+        ${listo ? `<span class="chip ok">✔ llegó al peso</span>` : rap ? `<span class="chip amar">🚀 ${num((a.gdpTotal / c.prom - 1) * 100, 0)}% más rápido${faltan != null ? ` · llega en ~${faltan} días` : ""}</span>` : faltan != null ? `<span class="sub">llega en ~${faltan} días</span>` : ""}</span></label>`;
+    }).join("") : `<div class="vacio">${todos ? "Este lote no tiene animales con peso." : "Ningún animal para avanzar todavía. Toca \"Ver todos\" para elegir a mano."}</div>`;
+    $("avTodos").textContent = todos ? "Solo sugeridos" : "Ver todos";
+    const dests = [...lotes.values()].filter(x => x.id !== id && x.tipo !== "hospital").sort((a, b) => a.nombre.localeCompare(b.nombre));
+    const prev = nuevoLote ? (l.loteSiguiente || "") : $("avA").value;
+    $("avA").innerHTML = '<option value="">— Elige —</option>' + dests.map(x => `<option value="${x.id}" ${x.id === prev ? "selected" : ""}>${esc(x.nombre)}${x.id === l.loteSiguiente ? " (siguiente)" : ""}</option>`).join("");
+    destInfo(); cuenta();
+  };
+  const cuenta = () => { $("avCuenta").textContent = marcados.size + " marcados"; $("avOk").textContent = marcados.size ? `Avanzar ${marcados.size} animal${marcados.size > 1 ? "es" : ""}` : "Avanzar"; };
+  const destInfo = () => { const d = lotes.get($("avA").value); $("avDestInfo").innerHTML = d ? `Potrero de ${esc(d.nombre)}: <b style="color:var(--texto)">${esc(nombrePotrero(d.potrero))}</b>${d.pesoPaso ? ` · ahí pasan con ${kg(d.pesoPaso)}` : ""}` : ""; };
+  $("avDe").onchange = () => pintar(true);
+  $("avA").onchange = destInfo;
+  $("avTodos").onclick = () => { todos = !todos; pintar(false); };
+  $("avLista").onchange = e => { const id = e.target.dataset.id; if (id) { e.target.checked ? marcados.add(id) : marcados.delete(id); cuenta(); } };
+  $("avNo").onclick = cerrarModal;
+  $("avOk").onclick = () => {
+    if (!marcados.size) return alert("Marca al menos un animal.");
+    const dest = $("avA").value;
+    if (!dest) return alert("Elige el lote al que pasan.");
+    const f = $("avFecha").value === hoyISO() ? Date.now() : (isoAms($("avFecha").value) || Date.now());
+    const n = moverAnimales([...marcados], dest, { tipo: "avance", motivo: "Avance por desarrollo", fechaMs: f });
+    cerrarModal(); alert(`✔ ${n} animal(es) pasaron a ${nombreLote(dest)}.`); refrescar();
+  };
+  pintar(true);
+}
+
 function registrarRotacion(loteId, de, a, f, motivo) {
   const n = [...animales.values()].filter(x => x.estado === "activo" && x.lote === loteId).length;
   setDoc(doc(collection(db, "movimientos")), { tipo: "rotacion", fechaMs: f, loteId, dePotrero: de, aPotrero: a, cantidad: n, animales: [], aretes: [], motivo: motivo || "", detalle: "", usuario, creadoMs: Date.now() }).catch(errorGuardar);
@@ -4446,14 +4725,17 @@ function estadoPotrero(pid) {
   const kgPie = an.reduce((t, a) => t + (a.pesoActual || 0), 0), p = potreros.get(pid);
   const rot = movimientos.filter(m => m.tipo === "rotacion").sort((a, b) => b.fechaMs - a.fechaMs);
   let desde = null;
-  if (ls.length) desde = rot.find(m => m.aPotrero === pid)?.fechaMs ?? null;
-  else desde = rot.find(m => m.dePotrero === pid)?.fechaMs ?? null;
+  if (ls.length) desde = rot.find(m => m.aPotrero === pid)?.fechaMs ?? p?.ocupadoDesdeMs ?? null;
+  else desde = rot.find(m => m.dePotrero === pid)?.fechaMs ?? p?.ultimoPastoreoMs ?? null;
   const dias = desde ? Math.floor((Date.now() - desde) / DIA) : null;
-  return {
-    ocupado: ls.length > 0, lotes: ls, animales: an.length, kg: kgPie, dias,
-    ua: p?.hectareas && kgPie ? kgPie / UA / p.hectareas : null,
-    listo: !ls.length && p?.descanso ? (dias != null && dias >= p.descanso) : false
-  };
+  const ua = p?.hectareas && kgPie ? kgPie / UA / p.hectareas : null;
+  const listo = !ls.length && p?.descanso ? (dias != null && dias >= p.descanso) : false;
+  const rotar = !!(ls.length && p?.ocupacionMax && dias != null && dias >= p.ocupacionMax);
+  const sobrecarga = !!(ua != null && p?.capacidadUA && ua > p.capacidadUA);
+  const ev = ultimaEvaluacion(p);
+  const estado = p?.tipo === "corral" ? "corral" : ls.length ? (rotar ? "rotar" : "ocupado") : listo ? "listo" : dias != null ? "descanso" : "libre";
+  const progreso = ls.length ? (p?.ocupacionMax && dias != null ? dias / p.ocupacionMax : null) : (p?.descanso && dias != null ? dias / p.descanso : null);
+  return { ocupado: ls.length > 0, lotes: ls, animales: an.length, kg: kgPie, dias, ua, listo, rotar, sobrecarga, ev, estado, progreso };
 }
 
 // Movimientos de un animal, incluidas las rotaciones de los lotes donde estaba en ese momento
@@ -4525,6 +4807,7 @@ function renderMovs() {
 
 // ---------------- Formularios ----------------
 $("btnRotar").onclick = () => formRotar();
+$("btnAvanzar").onclick = () => formAvanzar();
 $("btnMoverAn").onclick = () => formMoverAnimales([]);
 $("btnHospital").onclick = () => formHospital([]);
 $("btnMaternidad").onclick = () => formMoverAnimales([], "maternidad");
@@ -4537,21 +4820,31 @@ function opcionesPotreroEstado(sel) {
   }).join("");
 }
 
-function formRotar(loteId) {
-  const ls = [...lotes.values()].sort((a, b) => a.nombre.localeCompare(b.nombre));
+function formRotar(loteId, destinoId) {
+  const ls = [...lotes.values()].filter(l => l.tipo !== "hospital").sort((a, b) => a.nombre.localeCompare(b.nombre));
   if (!ls.length) return alert("Primero crea un lote.");
   if (!potreros.size) return alert("Primero crea los potreros.");
+  if (!loteId && destinoId) loteId = (ls.find(l => estadoPotrero(l.potrero).rotar) || ls.find(l => !l.potrero) || ls[0]).id;
   abrirModal(`<h2>🔄 Rotar lote de potrero</h2>
     <label>Lote</label><select id="rtLote">${ls.map(l => `<option value="${l.id}" ${l.id === loteId ? "selected" : ""}>${esc(l.nombre)}</option>`).join("")}</select>
     <div class="sub" id="rtActual" style="margin-top:6px"></div>
-    <label>Potrero de destino</label><select id="rtDestino">${opcionesPotreroEstado("")}</select>
+    <label>Potrero de destino</label><select id="rtDestino">${opcionesPotreroEstado(destinoId || "")}</select>
+    <div class="card" id="rtSug" style="margin-top:10px;padding:12px;background:linear-gradient(160deg,#eef6ff,#fff)"></div>
     <div class="dos"><div><label>Fecha</label><input id="rtFecha" type="date" value="${hoyISO()}"></div><div><label>Motivo</label><input id="rtMotivo" placeholder="Ej: rotación"></div></div>
     <button class="btn verde" id="rtOk">Mover lote</button><button class="btn gris" id="rtNo">Cancelar</button>`);
+  let fijo = !!destinoId;
   const actual = () => {
-    const l = lotes.get($("rtLote").value), n = [...animales.values()].filter(a => a.estado === "activo" && a.lote === l.id).length;
-    $("rtActual").innerHTML = `Está en: <b style="color:var(--texto)">${esc(nombrePotrero(l.potrero))}</b> · ${n} animales`;
+    const l = lotes.get($("rtLote").value), n = [...animales.values()].filter(a => a.estado === "activo" && a.lote === l.id).length, e = l.potrero ? estadoPotrero(l.potrero) : null;
+    $("rtActual").innerHTML = `Está en: <b style="color:var(--texto)">${esc(nombrePotrero(l.potrero))}</b>${e?.dias != null ? ` hace ${e.dias} días` : ""} · ${n} animales · ${num(kgLote(l.id))} kg`;
+    const sug = sugerirPotreros(l.id), top = sug.filter(x => !x.e.ocupado).slice(0, 3);
+    if (!fijo && top[0]) $("rtDestino").value = top[0].p.id;
+    $("rtSug").innerHTML = top.length ? `<b>💡 Sugeridos</b>${top.map((x, i) => `<div class="fila" style="margin-top:8px;align-items:flex-start"><div style="min-width:0"><b style="color:var(--texto)">${i + 1}. ${esc(x.p.nombre)}</b><div class="sub">${esc(x.motivo)}</div></div>
+      <button type="button" class="btn ${i ? "gris" : "verde"} peq" style="flex:none" data-elegir="${x.p.id}">Elegir</button></div>`).join("")}` : "<b>No hay potreros libres.</b><div class='sub'>Puedes juntar lotes en un potrero ocupado.</div>";
   };
-  $("rtLote").onchange = actual; actual();
+  $("rtLote").onchange = () => { fijo = false; actual(); };
+  $("rtDestino").onchange = () => { fijo = true; };
+  $("rtSug").onclick = e => { const b = e.target.closest("[data-elegir]"); if (b) { $("rtDestino").value = b.dataset.elegir; fijo = true; } };
+  actual();
   $("rtNo").onclick = cerrarModal;
   $("rtOk").onclick = () => {
     const l = lotes.get($("rtLote").value), dest = $("rtDestino").value;
@@ -4563,7 +4856,7 @@ function formRotar(loteId) {
     registrarRotacion(l.id, l.potrero || "", dest, f, $("rtMotivo").value.trim());
     updateDoc(doc(db, "lotes", l.id), { potrero: dest }).catch(errorGuardar);
     l.potrero = dest;
-    cerrarModal(); renderLotes();
+    cerrarModal(); refrescar();
   };
 }
 
@@ -5265,7 +5558,13 @@ function calcularAlertas() {
   const esp = act.filter(a => a.enEsperaVenta);
   if (esp.length) add("buena", "💵", `${esp.length} animal(es) pesados en espera de venta`, "ventas", "espera");
   const potListos = [...potreros.values()].filter(p => estadoPotrero(p.id).listo);
-  if (potListos.length) add("buena", "🌾", `Potreros descansados y listos para pastoreo: ${potListos.map(p => p.nombre).join(", ")}`, "lotes", "pot_listos");
+  if (potListos.length) add("buena", "🌾", `Potreros descansados y listos para pastoreo: ${potListos.map(p => p.nombre).join(", ")}`, "lotes:potreros", "pot_listos");
+  const potRot = [...potreros.values()].map(p => ({ p, e: estadoPotrero(p.id) })).filter(x => x.e.rotar);
+  if (potRot.length) add("alta", "🔄", `Toca rotar: ${potRot.map(x => `${x.e.lotes.map(l => l.nombre).join(", ")} lleva ${x.e.dias} días en ${x.p.nombre} (máx ${x.p.ocupacionMax})`).join("; ")}`, "lotes:potreros", "pot_rotar");
+  const potSob = [...potreros.values()].filter(p => estadoPotrero(p.id).sobrecarga);
+  if (potSob.length) add("media", "⚖️", `Potreros sobrecargados: ${potSob.map(p => `${p.nombre} (${num(estadoPotrero(p.id).ua, 1)} UA/ha)`).join(", ")}`, "lotes:potreros", "pot_sobre");
+  const avz = [...lotes.values()].filter(l => !l.tipo).map(l => ({ l, c: candidatosAvance(l.id) })).filter(x => x.c.listos.length);
+  if (avz.length) add("buena", "⬆️", `Animales listos para pasar de lote: ${avz.map(x => `${x.c.listos.length} de ${x.l.nombre}${x.l.loteSiguiente ? " → " + nombreLote(x.l.loteSiguiente) : ""}`).join(", ")}`, "lotes", "avance");
   if (puede("catalogoAprobar")) { const pc = [...mapReglas.values()].filter(c => !c.aprobada).length; if (pc) add("media", "📚", `${pc} regla(s) de báscula pendientes de aprobar`, "bascula", "cat_pend"); }
   if (puede("respaldo")) {
     const ult = Number(localStorage.getItem("ultimo_respaldo")) || 0;
@@ -5319,9 +5618,10 @@ function renderInicio() {
 }
 $("inAlertas").onclick = e => {
   const c = e.target.closest("[data-ira]"); if (!c) return;
-  const v = c.dataset.ira;
+  const [v, sub] = c.dataset.ira.split(":");
   if (v === "ventas" && !puede("ventas")) return ir("animales");
   if (v === "usuarios" && !exigir("usuarios")) return;
+  if (v === "lotes") tabLotes = sub || "lotes";
   ir(v);
 };
 
