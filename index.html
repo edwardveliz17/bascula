@@ -4997,14 +4997,35 @@ function formRotar(loteId, destinoId) {
   };
 }
 
+// Lote normal que ocupa un potrero (o null si está vacío)
+function loteDePotrero(pid) {
+  return [...lotes.values()].filter(l => l.potrero === pid && !l.tipo).sort((a, b) => a.nombre.localeCompare(b.nombre))[0] || null;
+}
+// Devuelve el lote al que van los animales enviados a un potrero; si está vacío crea un lote con su nombre
+function loteParaPotrero(pid) {
+  const l = loteDePotrero(pid);
+  if (l) return l.id;
+  const p = potreros.get(pid);
+  let nombre = p?.nombre || "Lote nuevo";
+  if ([...lotes.values()].some(x => x.nombre.toLowerCase() === nombre.toLowerCase())) nombre = "Lote " + nombre;
+  const ref = doc(collection(db, "lotes"));
+  const datos = { nombre, potrero: pid, pesoObjetivo: null, tipo: "", etapa: "", pesoPaso: null, loteSiguiente: "" };
+  setDoc(ref, datos).catch(errorGuardar);
+  if (!lotes.has(ref.id)) lotes.set(ref.id, { id: ref.id, ...datos });
+  registrarRotacion(ref.id, "", pid, Date.now(), "Lote nuevo");
+  return ref.id;
+}
+
 function formMoverAnimales(pre, destinoTipo, origen) {
   const ls = [...lotes.values()].sort((a, b) => a.nombre.localeCompare(b.nombre));
+  const pots = [...potreros.values()].sort((a, b) => a.nombre.localeCompare(b.nombre));
   const destinoId = destinoTipo ? ([...lotes.values()].find(l => l.tipo === destinoTipo)?.id || "__nuevo_" + destinoTipo) : "";
   abrirModal(`<h2>${destinoTipo === "maternidad" ? "🍼 Ingresar a maternidad" : "↔️ Mover animales"}</h2>
     <label>Lote de destino</label>
     <select id="mvDestino">${destinoId.startsWith("__nuevo") ? `<option value="${destinoId}">Maternidad (se crea)</option>` : ""}${ls.map(l => `<option value="${l.id}" ${l.id === destinoId ? "selected" : ""}>${esc(l.nombre)}${l.tipo === "hospital" ? " 🏥" : l.tipo === "maternidad" ? " 🍼" : ""}</option>`).join("")}
+      ${pots.length ? `<optgroup label="🌾 Potreros">${pots.map(p => { const l = loteDePotrero(p.id); return `<option value="pot:${p.id}">🌾 ${esc(p.nombre)}${l ? " → lote " + esc(l.nombre) : ls.some(x => x.potrero === p.id) ? " (solo " + ls.filter(x => x.potrero === p.id).map(x => esc(x.nombre)).join(", ") + ")" : " (vacío)"}</option>`; }).join("")}</optgroup>` : ""}
       <option value="__sinlote">Sin lote</option><option value="__crear">➕ Crear lote nuevo…</option></select>
-    ${ls.some(l => !l.tipo) ? "" : '<div class="sub" style="margin-top:6px">Todavía no tienes lotes propios (Levante, Ceba, Vacas…). Elige <b style="color:var(--texto)">➕ Crear lote nuevo</b>.</div>'}
+    <div class="sub" id="mvNotaDest" style="margin-top:6px"></div>
     <div class="dos"><div><label>Mostrar del lote</label><select id="mvOrigen"><option value="">Todos</option>${opcionesLote(origen || "", false)}</select></div>
       <div><label>Buscar arete</label><input id="mvBuscar" placeholder="Arete"></div></div>
     <div class="fila" style="margin-top:8px"><span class="sub" id="mvCuenta"></span><button class="btn gris peq" id="mvTodos">Marcar todos</button></div>
@@ -5015,7 +5036,12 @@ function formMoverAnimales(pre, destinoTipo, origen) {
   if (origen && !destinoTipo) { $("mvDestino").value = ""; $("mvDestino").insertAdjacentHTML("afterbegin", '<option value="" selected>— Elige el lote de destino —</option>'); }
   const marcados = new Set(pre);
   const pintar = () => {
-    const o = $("mvOrigen").value, b = $("mvBuscar").value.trim().toLowerCase(), dest = $("mvDestino").value === "__sinlote" ? "" : $("mvDestino").value;
+    const v = $("mvDestino").value, o = $("mvOrigen").value, b = $("mvBuscar").value.trim().toLowerCase();
+    const lp = v.startsWith("pot:") ? loteDePotrero(v.slice(4)) : null;
+    const dest = v === "__sinlote" ? "" : v.startsWith("pot:") ? (lp ? lp.id : "__ninguno") : v;
+    const pn = v.startsWith("pot:") ? esc(potreros.get(v.slice(4))?.nombre || "") : "";
+    $("mvNotaDest").innerHTML = v.startsWith("pot:") ? (lp ? `Los animales se unen al lote <b style="color:var(--texto)">${esc(lp.nombre)}</b>, que está pastando en ${pn}.` : `${pn} está vacío: se crea el lote <b style="color:var(--texto)">${pn}</b> en ese potrero y los animales entran ahí.`)
+      : ls.some(l => !l.tipo) ? "" : 'Todavía no tienes lotes propios. Elige un 🌾 potrero o <b style="color:var(--texto)">➕ Crear lote nuevo</b>.';
     const an = [...animales.values()].filter(a => a.estado === "activo" && a.lote !== dest && (!o || a.lote === o) && (!b || String(a.arete).toLowerCase().includes(b)))
       .sort((x, y) => String(x.arete).localeCompare(String(y.arete), "es", { numeric: true }));
     $("mvLista").innerHTML = an.length ? an.map(a => `<label class="card chk" style="margin:0 0 6px;color:var(--texto);font-size:15px">
@@ -5035,7 +5061,7 @@ function formMoverAnimales(pre, destinoTipo, origen) {
       const datos = { nombre, potrero: "", pesoObjetivo: null, tipo: "", etapa: "", pesoPaso: null, loteSiguiente: "" };
       setDoc(ref, datos).catch(errorGuardar);
       if (!lotes.has(ref.id)) lotes.set(ref.id, { id: ref.id, ...datos });
-      $("mvDestino").querySelector('option[value="__sinlote"]').insertAdjacentHTML("beforebegin", `<option value="${ref.id}">${esc(nombre)}</option>`);
+      ($("mvDestino").querySelector("optgroup") || $("mvDestino").querySelector('option[value="__sinlote"]')).insertAdjacentHTML("beforebegin", `<option value="${ref.id}">${esc(nombre)}</option>`);
       $("mvDestino").value = ref.id;
     }
     destPrevio = $("mvDestino").value;
@@ -5048,6 +5074,7 @@ function formMoverAnimales(pre, destinoTipo, origen) {
     let dest = $("mvDestino").value;
     if (!dest || dest === "__crear") return alert("Elige el lote de destino.");
     if (dest === "__sinlote") dest = "";
+    if (dest.startsWith("pot:")) dest = loteParaPotrero(dest.slice(4));
     if (dest.startsWith("__nuevo_")) dest = loteEspecial(dest.replace("__nuevo_", ""));
     if (lotes.get(dest)?.tipo === "hospital") { cerrarModal(); return formHospital([...marcados]); }
     const f = $("mvFecha").value === hoyISO() ? Date.now() : (isoAms($("mvFecha").value) || Date.now());
