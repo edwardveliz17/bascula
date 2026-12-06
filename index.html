@@ -2462,7 +2462,7 @@ function renderAnimales(mas) {
       <div class="ani-foto${a.sexo === "Hembra" ? " h" : ""}">${a.sexo === "Hembra" ? "🐄" : "🐂"}</div>
       <div class="ani-info">
       <div class="fila"><b>${esc(a.arete)} ${a.nombre ? "· " + esc(a.nombre) : ""}</b><span class="ani-kg">${kg(a.pesoActual)}</span></div>
-      <div class="fila sub" style="margin-top:4px"><span>${esc(a.sexo || "")} · ${esc(nombreLote(a.lote))}</span><span>GDP ${gdpTxt(a.gdpTotal)}</span></div>
+      <div class="fila sub" style="margin-top:4px"><span>${esc(a.sexo || "")} · ${a.estado === "muerto" ? "✝️ Muerto" : a.estado === "vendido" ? "💲 Vendido" : esc(nombreLote(a.lote))}</span><span>GDP ${gdpTxt(a.gdpTotal)}</span></div>
       ${obj && a.estado === "activo" && a.pesoActual > 0 ? `<div class="meta"><div style="width:${Math.min(100, a.pesoActual / obj * 100)}%"></div></div>` : ""}
       ${obj && a.pesoActual >= obj && a.estado === "activo" ? '<div style="margin-top:6px"><span class="chip ok">Listo para venta</span></div>' : ""}
       ${a.estado === "activo" && lotes.get(a.lote)?.tipo === "hospital" ? '<div style="margin-top:6px"><span class="chip mal">🏥 Hospital</span></div>' : ""}
@@ -2574,9 +2574,9 @@ async function renderDetalle(id, recargar) {
     <div class="card" style="margin-top:10px">
       <div class="fila"><h2 style="margin:0">${esc(a.arete)} ${a.nombre ? "· " + esc(a.nombre) : ""}</h2><button class="btn peq" id="btnEditar">Editar</button></div>
       <div class="sub" style="margin-top:6px">${esc(a.sexo || "—")} · ${esc(a.raza || "Raza —")} · ${edad != null ? edad + " meses" : "Edad —"} · <span class="chip ${a.estado === "activo" ? "ok" : "mal"}">${esc(a.estado)}</span></div>
-      <div class="sub">Lote: ${esc(nombreLote(a.lote))} · Potrero: ${esc(nombrePotrero(lotes.get(a.lote)?.potrero))}</div>
-      ${lotes.get(a.lote)?.tipo === "hospital" ? `<div style="margin-top:6px"><span class="chip mal">🏥 En hospital${a.hospital?.desdeMs ? " desde " + fecha(a.hospital.desdeMs) : ""}${a.hospital?.motivo ? " · " + esc(a.hospital.motivo) : ""}</span></div>` : ""}
-      ${lotes.get(a.lote)?.tipo === "maternidad" ? '<div style="margin-top:6px"><span class="chip" style="background:#8E44AD">🍼 En maternidad</span></div>' : ""}
+      ${a.estado === "activo" ? `<div class="sub">Lote: ${esc(nombreLote(a.lote))} · Potrero: ${esc(nombrePotrero(lotes.get(a.lote)?.potrero))}</div>` : `<div class="sub">Ya no cuenta en ningún lote · estaba en: ${esc(nombreLote(a.lote))}</div>`}
+      ${a.estado === "activo" && lotes.get(a.lote)?.tipo === "hospital" ? `<div style="margin-top:6px"><span class="chip mal">🏥 En hospital${a.hospital?.desdeMs ? " desde " + fecha(a.hospital.desdeMs) : ""}${a.hospital?.motivo ? " · " + esc(a.hospital.motivo) : ""}</span></div>` : ""}
+      ${a.estado === "activo" && lotes.get(a.lote)?.tipo === "maternidad" ? '<div style="margin-top:6px"><span class="chip" style="background:#8E44AD">🍼 En maternidad</span></div>' : ""}
       <div class="sub">Madre: ${esc(a.madre || "—")} · Padre: ${esc(a.padre || "—")}</div>
       ${a.origen ? `<div class="sub">Origen: ${esc(a.origen)}${a.costoCompra ? " · Costo: $" + num(a.costoCompra, 2) : ""}</div>` : ""}
       ${a.notas ? `<div class="sub">Notas: ${esc(a.notas)}</div>` : ""}
@@ -2730,7 +2730,7 @@ function formLote(id) {
     cerrarModal();
   };
   if ($("lBorrar")) $("lBorrar").onclick = () => {
-    const n = [...animales.values()].filter(a => a.lote === id).length;
+    const n = [...animales.values()].filter(a => a.estado === "activo" && a.lote === id).length;
     if (n) return alert(`No se puede eliminar: tiene ${n} animal(es). Muévelos a otro lote primero.`);
     if (confirm("¿Eliminar este lote?")) { deleteDoc(doc(db, "lotes", id)).catch(errorGuardar); cerrarModal(); }
   };
@@ -2902,6 +2902,7 @@ function dosisPorDar(animalId) {
   const out = [];
   for (const r of sanidad) {
     if (!r.pauta || (animalId && !(r.animales || []).includes(animalId))) continue;
+    if ((r.animales || []).length && !(r.animales || []).some(id => animales.get(id)?.estado === "activo")) continue;
     const ds = estadoDosis(r).filter(d => d.est === "pendiente" || d.est === "atrasada");
     if (ds.length) out.push({ r, d: ds[0], resto: ds.length });
   }
@@ -3234,8 +3235,12 @@ function formMuerte(id) {
   $("mCancelar").onclick = cerrarModal;
   $("mGuardar").onclick = () => {
     const causa = $("mCausa").value + ($("mDetalle").value.trim() ? ": " + $("mDetalle").value.trim() : "");
-    updateDoc(doc(db, "animales", id), { estado: "muerto", fechaBajaMs: isoAms($("mFecha").value) || Date.now(), causaBaja: causa }).catch(errorGuardar);
-    cerrarModal();
+    const f = isoAms($("mFecha").value) || Date.now();
+    updateDoc(doc(db, "animales", id), { estado: "muerto", fechaBajaMs: f, causaBaja: causa, hospital: null, enEsperaVenta: false }).catch(errorGuardar);
+    // Suspender las pautas de medicamentos que eran solo para este animal
+    sanidad.filter(r => r.pauta && !r.pauta.suspendidoMs && (r.animales || []).includes(id) && !(r.animales || []).some(x => x !== id && animales.get(x)?.estado === "activo"))
+      .forEach(r => updateDoc(doc(db, "sanidad", r.id), { pauta: { ...r.pauta, suspendidoMs: Date.now() } }).catch(errorGuardar));
+    cerrarModal(); refrescar();
   };
 }
 
