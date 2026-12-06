@@ -836,6 +836,7 @@
   <section class="vista" id="v-sanidad">
     <div class="fila"><h2>Sanidad</h2><button class="btn verde peq" id="btnNuevaSanidad">+ Registro</button></div>
     <div class="stats" id="resumenSanidad"></div>
+    <div id="dosisSanidad"></div>
     <h3>Próximas aplicaciones</h3>
     <div id="proxSanidad"></div>
     <h3>Animales en período de retiro</h3>
@@ -2788,11 +2789,100 @@ function formEvento(arete) {
 const TIPOS_SAN = { vacuna: "Vacuna", desparasitacion: "Desparasitación", vitamina: "Vitamina / mineral", tratamiento: "Tratamiento", otro: "Otro" };
 
 // Fecha hasta la que el animal no se puede vender (período de retiro del medicamento)
+// ---------- Pautas por horas / días ----------
+// r.pauta = { modo: "horas"|"dias", cada, dias, dosis: [ms...], aplicadas: [{ t, ms, usuario }], suspendidoMs }
+const HORA = 3600000;
+const dosisVigentes = r => (r.pauta?.dosis || []).filter(t => !r.pauta.suspendidoMs || t <= r.pauta.suspendidoMs || (r.pauta.aplicadas || []).some(x => x.t === t));
+const ultimaDosis = r => r.pauta ? Math.max(r.fechaMs, ...dosisVigentes(r)) : r.fechaMs;
+const finRetiro = r => ultimaDosis(r) + (r.retiroDias || 0) * DIA;
+function estadoDosis(r, ahora = Date.now()) {
+  const apl = new Map((r.pauta?.aplicadas || []).map(x => [x.t, x]));
+  return (r.pauta?.dosis || []).map(t => {
+    const a = apl.get(t);
+    if (a) return { t, est: "aplicada", ms: a.ms, usuario: a.usuario };
+    if (r.pauta.suspendidoMs && t > r.pauta.suspendidoMs) return { t, est: "suspendida" };
+    return { t, est: t < ahora - 30 * 60000 ? "atrasada" : "pendiente" };
+  });
+}
+// Dosis por dar (atrasadas y próximas), opcionalmente de un animal
+function dosisPorDar(animalId) {
+  const out = [];
+  for (const r of sanidad) {
+    if (!r.pauta || (animalId && !(r.animales || []).includes(animalId))) continue;
+    const ds = estadoDosis(r).filter(d => d.est === "pendiente" || d.est === "atrasada");
+    if (ds.length) out.push({ r, d: ds[0], resto: ds.length });
+  }
+  return out.sort((a, b) => a.d.t - b.d.t);
+}
+const horaCorta = ms => new Date(ms).toLocaleTimeString("es-VE", { hour: "2-digit", minute: "2-digit" });
+function cuando(ms) {
+  const d = new Date(ms), hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  const dif = Math.floor((new Date(d).setHours(0, 0, 0, 0) - hoy) / DIA);
+  return (dif === 0 ? "hoy" : dif === 1 ? "mañana" : dif === -1 ? "ayer" : d.toLocaleDateString("es-VE", { day: "numeric", month: "numeric" })) + " " + horaCorta(ms);
+}
+function falta(ms) {
+  const m = Math.round((ms - Date.now()) / 60000), a = Math.abs(m);
+  const t = a < 60 ? a + " min" : a < 48 * 60 ? Math.round(a / 60) + " h" : Math.round(a / 1440) + " días";
+  return m >= 0 ? "en " + t : "hace " + t;
+}
+function lineaDosis(x, conAnimal) {
+  const atr = x.d.est === "atrasada";
+  return `<div class="card" style="padding:10px 12px;margin-bottom:8px;${atr ? "background:linear-gradient(100deg,#fff1ee,#fff 70%)" : ""}">
+    <div class="fila"><div style="min-width:0"><b>${atr ? "⚠️" : "⏰"} ${esc(x.r.producto)}</b>${x.r.dosis ? ` <span class="sub">${esc(x.r.dosis)}</span>` : ""}
+      <div class="sub">${conAnimal ? `<b style="color:var(--texto)">${esc((x.r.aretes || []).join(", "))}</b> · ` : ""}${cuando(x.d.t)} · <span style="color:${atr ? "var(--peligro)" : "inherit"};font-weight:${atr ? 700 : 400}">${falta(x.d.t)}</span> · faltan ${x.resto}</div></div>
+      <button class="btn verde peq" style="white-space:nowrap;flex:none" data-dar="${x.r.id}|${x.d.t}">✔ Dar</button></div>
+    <button class="enlace" style="margin-top:4px;font-size:13px;text-align:left" data-pauta="${x.r.id}">Ver pauta completa ›</button></div>`;
+}
+function darDosis(rid, t) {
+  const r = sanidad.find(x => x.id === rid);
+  if (!r?.pauta) return;
+  if ((r.pauta.aplicadas || []).some(x => x.t === t)) return;
+  if (t - Date.now() > HORA && !confirm(`Esta dosis de ${r.producto} está programada para ${cuando(t)} (${falta(t)}).\n\n¿Marcarla como dada ahora?`)) return;
+  const pauta = { ...r.pauta, aplicadas: [...(r.pauta.aplicadas || []), { t, ms: Date.now(), usuario }] };
+  updateDoc(doc(db, "sanidad", rid), { pauta }).catch(errorGuardar);
+  r.pauta = pauta; refrescar();
+}
+function formPauta(rid) {
+  const r = sanidad.find(x => x.id === rid);
+  if (!r?.pauta) return;
+  const ds = estadoDosis(r), hechas = ds.filter(d => d.est === "aplicada").length, quedan = ds.filter(d => d.est === "pendiente" || d.est === "atrasada").length;
+  const ic = { aplicada: "✅", pendiente: "⏰", atrasada: "⚠️", suspendida: "⛔" };
+  abrirModal(`<h2>💊 ${esc(r.producto)}</h2>
+    <div class="sub">${esc((r.aretes || []).join(", "))}${r.dosis ? " · " + esc(r.dosis) : ""} · ${esc(r.frecuencia || "")}</div>
+    <div class="barra"><div style="width:${ds.length ? hechas / ds.length * 100 : 0}%"></div></div>
+    <div class="sub" style="margin-top:6px">${hechas} de ${ds.length} dosis aplicadas${r.retiroDias ? ` · retiro hasta ${fecha(finRetiro(r))}` : ""}${r.pauta.suspendidoMs ? ` · suspendido el ${cuando(r.pauta.suspendidoMs)}` : ""}</div>
+    <div style="margin-top:12px">${ds.map(d => `<div class="fila" style="padding:9px 4px;border-bottom:1px solid var(--linea)">
+      <span>${ic[d.est]} <b>${cuando(d.t)}</b>${d.est === "aplicada" ? `<span class="sub"> · dada ${horaCorta(d.ms)}${d.usuario ? " · " + esc(String(d.usuario).split("@")[0]) : ""}</span>` : d.est === "atrasada" ? '<span class="sub" style="color:var(--peligro)"> · atrasada</span>' : d.est === "suspendida" ? '<span class="sub"> · suspendida</span>' : ""}</span>
+      ${d.est === "pendiente" || d.est === "atrasada" ? `<button class="btn verde peq" data-dar="${r.id}|${d.t}">✔ Dar</button>` : ""}</div>`).join("")}</div>
+    ${quedan ? '<button class="btn gris" id="paSuspender">⛔ Suspender las dosis que faltan</button>' : ""}
+    <button class="btn gris" id="paCerrar">Cerrar</button>`);
+  $("paCerrar").onclick = cerrarModal;
+  $("modalBody").onclick = e => { const b = e.target.closest("[data-dar]"); if (b) { const [id, t] = b.dataset.dar.split("|"); darDosis(id, Number(t)); formPauta(id); } };
+  if ($("paSuspender")) $("paSuspender").onclick = () => {
+    if (!confirm(`¿Suspender las ${quedan} dosis que faltan de ${r.producto}? El retiro se calculará desde la última dosis dada.`)) return;
+    const pauta = { ...r.pauta, suspendidoMs: Date.now(), suspendidoPor: usuario };
+    updateDoc(doc(db, "sanidad", r.id), { pauta }).catch(errorGuardar);
+    r.pauta = pauta; refrescar(); formPauta(r.id);
+  };
+}
+// Clics en botones de dosis en cualquier pantalla
+document.addEventListener("click", e => {
+  if (e.target.closest("#modalBody")) return;
+  const d = e.target.closest("[data-dar]"), p = e.target.closest("[data-pauta]");
+  if (d) { const [id, t] = d.dataset.dar.split("|"); darDosis(id, Number(t)); }
+  else if (p) formPauta(p.dataset.pauta);
+});
+// Cada minuto se actualizan los "en 20 min" / "atrasada"
+setInterval(() => {
+  const v = document.querySelector(".vista.activa")?.id;
+  if (sanidad.some(r => r.pauta) && document.visibilityState === "visible" && ["v-inicio", "v-lotes", "v-sanidad", "v-detalle"].includes(v) && !$("modal").classList.contains("abierto")) refrescar();
+}, 60000);
+
 function retiroHasta(animalId) {
   let max = 0;
   for (const r of sanidad) {
     if (!r.retiroDias || !(r.animales || []).includes(animalId)) continue;
-    const fin = r.fechaMs + r.retiroDias * DIA;
+    const fin = finRetiro(r);
     if (fin > max) max = fin;
   }
   return max > Date.now() ? max : null;
@@ -2817,7 +2907,7 @@ function tablaSanidad(lista, conDestino) {
   return `<table><tr><th>Fecha</th>${conDestino ? "<th>A quién</th>" : ""}<th>Aplicación</th><th>Retiro</th></tr>` +
     lista.map(r => `<tr ${r.aplicaA === "animal" && r.animales?.[0] ? `data-id="${r.animales[0]}"` : ""}>
       <td>${fecha(r.fechaMs)}</td>${conDestino ? `<td><b>${esc(destinoSan(r))}</b></td>` : ""}
-      <td>${esc(TIPOS_SAN[r.tipo] || r.tipo)}: ${esc(r.producto)}${r.dosis ? " · " + esc(r.dosis) : ""}</td>
+      <td>${esc(TIPOS_SAN[r.tipo] || r.tipo)}: ${esc(r.producto)}${r.dosis ? " · " + esc(r.dosis) : ""}${r.frecuencia ? `<br><span class="sub" data-pauta="${r.id}" style="color:var(--acento);font-weight:700">🗓️ ${esc(r.frecuencia)} · ${estadoDosis(r).filter(d => d.est === "aplicada").length} dadas ›</span>` : ""}</td>
       <td>${r.retiroDias ? r.retiroDias + " d" : "—"}</td></tr>`).join("") + "</table>";
 }
 
@@ -2844,9 +2934,11 @@ function renderSanidad() {
     enRetiro.sort((a, b) => retiroHasta(a.id) - retiroHasta(b.id)).map(a => `<tr data-id="${a.id}"><td><b>${esc(a.arete)}</b></td><td>${esc(nombreLote(a.lote))}</td><td>${fecha(retiroHasta(a.id))}</td></tr>`).join("") + "</table>"
     : '<div class="vacio">Ningún animal en retiro.</div>';
 
+  const pd = dosisPorDar().filter(x => x.d.t - ahora <= 24 * HORA);
+  $("dosisSanidad").innerHTML = pd.length ? `<h3>⏰ Dosis por dar (próximas 24 h)</h3>${pd.map(x => lineaDosis(x, true)).join("")}` : "";
   $("ultSanidad").innerHTML = tablaSanidad([...sanidad].sort((a, b) => b.fechaMs - a.fechaMs).slice(0, 40), true);
 }
-$("v-sanidad").onclick = e => { const f = e.target.closest("tr[data-id]"); if (f && animales.has(f.dataset.id)) abrirDetalle(f.dataset.id); };
+$("v-sanidad").onclick = e => { if (e.target.closest("[data-pauta], [data-dar]")) return; const f = e.target.closest("tr[data-id]"); if (f && animales.has(f.dataset.id)) abrirDetalle(f.dataset.id); };
 $("btnNuevaSanidad").onclick = () => formSanidad("");
 
 function formSanidad(arete) {
@@ -3482,9 +3574,11 @@ async function armarExcel() {
   // ===== SANIDAD =====
   if (incl("sanidad")) {
     const filas = [...sanP].sort((a, b) => b.fechaMs - a.fechaMs).map(r => {
-      const est = !r.proximaMs ? "" : proximaCumplida(r) ? "Cumplida" : r.proximaMs < ahora ? "VENCIDA" : "Pendiente";
-      return [aFecha(r.fechaMs), destinoSan(r), TIPOS_SAN[r.tipo] || r.tipo, r.producto, r.dosis || "", (r.animales || []).length, (r.aretes || []).join(", "),
-        r.retiroDias || 0, r.retiroDias ? aFecha(r.fechaMs + r.retiroDias * DIA) : null, aFecha(r.proximaMs), est, r.costo || 0, r.notas || "", r.usuario || ""];
+      const ed = r.pauta ? estadoDosis(r) : [], sig = ed.find(d => d.est === "pendiente" || d.est === "atrasada");
+      const est = r.pauta ? `${ed.filter(d => d.est === "aplicada").length}/${ed.length} dosis${sig?.est === "atrasada" ? " · ATRASADA" : ""}${r.pauta.suspendidoMs ? " · suspendido" : ""}`
+        : !r.proximaMs ? "" : proximaCumplida(r) ? "Cumplida" : r.proximaMs < ahora ? "VENCIDA" : "Pendiente";
+      return [aFecha(r.fechaMs), destinoSan(r), TIPOS_SAN[r.tipo] || r.tipo, r.producto, [r.dosis, r.frecuencia].filter(Boolean).join(" · "), (r.animales || []).length, (r.aretes || []).join(", "),
+        r.retiroDias || 0, r.retiroDias ? aFecha(finRetiro(r)) : null, aFecha(r.pauta ? sig?.t : r.proximaMs), est, r.costo || 0, r.notas || "", r.usuario || ""];
     });
     const cols = [{ t: "Fecha", w: 12, tipo: "fecha" }, { t: "Aplicado a", w: 18, b: 1 }, { t: "Tipo", w: 15 }, { t: "Producto", w: 16, b: 1 }, { t: "Dosis", w: 10 },
       { t: "N° animales", w: 9, tipo: "num" }, { t: "Aretes", w: 26, wrap: 1 }, { t: "Días de retiro", w: 9, tipo: "num" }, { t: "Libre de retiro", w: 12, tipo: "fecha" },
@@ -4391,8 +4485,9 @@ function renderHospital() {
       ${cuadrosDe(a).map(c => `<div style="margin-top:4px;font-size:14px${c.estado === "resuelto" ? ";color:var(--suave);text-decoration:line-through" : ""}">🩺 <b>${esc(c.motivo)}</b>${c.diagnostico ? " · " + esc(c.diagnostico) : ""}${c.estado === "resuelto" ? " ✔" : ""}</div>`).join("")}
       ${a.hospital?.evolucion?.length ? (e => `<div class="sub" style="margin-top:4px">📝 ${fecha(e.fechaMs)}: ${esc(e.texto)}</div>`)(a.hospital.evolucion[a.hospital.evolucion.length - 1]) : ""}
       <div class="sub">Viene de: ${esc(nombreLote(a.loteAnterior))}</div>
-      ${trat.length ? `<div style="margin-top:8px">${[...trat].sort((x, y) => y.fechaMs - x.fechaMs).map(t => `<span class="chip" style="margin:0 6px 6px 0">💊 ${esc(t.producto)}${t.dosis ? " · " + esc(t.dosis) : ""} <span style="font-weight:400;opacity:.7">${fecha(t.fechaMs)}</span></span>`).join("")}</div>` : ""}
+      ${trat.length ? `<div style="margin-top:8px">${[...trat].sort((x, y) => y.fechaMs - x.fechaMs).map(t => `<span class="chip" style="margin:0 6px 6px 0">💊 ${esc(t.producto)}${t.dosis ? " · " + esc(t.dosis) : ""}${t.frecuencia ? " · " + esc(t.frecuencia) : ""} <span style="font-weight:400;opacity:.7">${fecha(t.fechaMs)}</span></span>`).join("")}</div>` : ""}
       ${retiroHasta(a.id) ? `<div class="sub">Retiro hasta ${fecha(retiroHasta(a.id))}</div>` : ""}
+      ${(l => l.length ? `<div style="margin-top:10px">${l.map(x => lineaDosis(x, false)).join("")}</div>` : "")(dosisPorDar(a.id))}
       <div class="dos" style="margin-top:8px"><button class="btn peq" data-clinico="${a.id}">🩺 Cuadro clínico</button><button class="btn peq" data-tratar="${a.id}">💉 Tratamiento</button></div>
       <div class="dos" style="margin-top:8px"><button class="btn verde peq" data-alta="${a.id}">✔ Dar de alta</button><button class="btn gris peq" data-ver="${a.id}">Ver ficha</button></div></div>`;
   }).join("") : "";
@@ -4573,8 +4668,45 @@ function filaMedicina(n) {
       <div><label>Vía</label><select class="mVia">${VIAS.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></div></div>
     <div class="dos"><div><label>Días de retiro</label><input class="mRet" type="number" inputmode="numeric" placeholder="0"></div>
       <div><label>Costo ($)</label><input class="mCosto" type="number" inputmode="decimal"></div></div>
-    <label>Próxima aplicación</label><input class="mProx" type="date">
+    <label>Frecuencia</label>
+    <select class="mFrec"><option value="unica">Una sola dosis</option><option value="horas">Cada cierto número de horas</option><option value="dias">Cada cierto número de días</option></select>
+    <div class="mPauta oculto">
+      <div class="mAtajos" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${[6, 8, 12, 24].map(h => `<button type="button" class="chip mAtajo" data-h="${h}" style="border:0;padding:7px 12px">c/${h} h</button>`).join("")}</div>
+      <div class="dos"><div><label class="mCadaLbl">Cada (horas)</label><input class="mCada" type="number" inputmode="numeric" min="1" placeholder="8"></div>
+        <div><label>Durante (días)</label><input class="mDias" type="number" inputmode="numeric" min="1" placeholder="5"></div></div>
+      <label>Primera dosis</label><input class="mInicio" type="datetime-local" value="${isoLocal(Date.now())}">
+      <div class="sub mResumen" style="margin-top:8px"></div>
+    </div>
+    <div class="mProxBox"><label>Próxima aplicación</label><input class="mProx" type="date"></div>
   </div>`;
+}
+const isoLocal = ms => { const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
+// Calcula las horas de cada dosis de una fila; devuelve { pauta, frecuencia } o { error }
+function calcPauta(m) {
+  const modo = m.querySelector(".mFrec").value;
+  if (modo === "unica") return {};
+  const cada = Number(m.querySelector(".mCada").value), dias = Number(m.querySelector(".mDias").value);
+  const ini = new Date(m.querySelector(".mInicio").value).getTime();
+  if (!(cada > 0)) return { error: modo === "horas" ? "Indica cada cuántas horas." : "Indica cada cuántos días." };
+  if (!(dias > 0)) return { error: "Indica durante cuántos días." };
+  if (!ini) return { error: "Indica la fecha y hora de la primera dosis." };
+  const paso = cada * (modo === "horas" ? HORA : DIA), fin = ini + dias * DIA, dosis = [];
+  for (let t = ini; t < fin && dosis.length < 300; t += paso) dosis.push(t);
+  const frecuencia = `c/${cada} ${modo === "horas" ? "h" : cada === 1 ? "día" : "días"} × ${dias} día${dias === 1 ? "" : "s"} (${dosis.length} dosis)`;
+  return { pauta: { modo, cada, dias, dosis, aplicadas: [] }, frecuencia };
+}
+function pintarResumenPauta(m) {
+  const modo = m.querySelector(".mFrec").value;
+  m.querySelector(".mPauta").classList.toggle("oculto", modo === "unica");
+  m.querySelector(".mProxBox").classList.toggle("oculto", modo !== "unica");
+  m.querySelector(".mAtajos").classList.toggle("oculto", modo !== "horas");
+  m.querySelector(".mCadaLbl").textContent = modo === "dias" ? "Cada (días)" : "Cada (horas)";
+  m.querySelectorAll(".mAtajo").forEach(b => b.classList.toggle("ok", modo === "horas" && m.querySelector(".mCada").value === b.dataset.h));
+  if (modo === "unica") return;
+  const c = calcPauta(m), el = m.querySelector(".mResumen");
+  if (c.error) { el.textContent = ""; return; }
+  const ds = c.pauta.dosis;
+  el.innerHTML = `🗓️ <b style="color:var(--texto)">${ds.length} dosis</b>: ${ds.slice(0, 6).map(cuando).join(" · ")}${ds.length > 6 ? ` … última ${cuando(ds[ds.length - 1])}` : ""}`;
 }
 function cajaMedicinas(id) {
   return `<div id="${id}">${filaMedicina(1)}</div>
@@ -4590,7 +4722,12 @@ function activarMedicinas(id) {
     caja.insertAdjacentHTML("beforeend", filaMedicina(caja.querySelectorAll(".med").length + 1));
     numerar(); caja.lastElementChild.querySelector(".mProd").focus();
   };
-  caja.onclick = e => { if (e.target.closest(".medQuitar")) { e.target.closest(".med").remove(); numerar(); } };
+  caja.onclick = e => {
+    if (e.target.closest(".medQuitar")) { e.target.closest(".med").remove(); numerar(); }
+    const at = e.target.closest(".mAtajo");
+    if (at) { const m = at.closest(".med"); m.querySelector(".mCada").value = at.dataset.h; pintarResumenPauta(m); }
+  };
+  caja.oninput = caja.onchange = e => { const m = e.target.closest(".med"); if (m && e.target.matches(".mFrec, .mCada, .mDias, .mInicio")) pintarResumenPauta(m); };
   numerar();
 }
 // Devuelve la lista de medicamentos; null si hay un error (ya se avisó)
@@ -4598,18 +4735,24 @@ function leerMedicinas(id) {
   const meds = [];
   for (const m of $(id).querySelectorAll(".med")) {
     const v = c => m.querySelector(c).value.trim();
-    const algo = v(".mDosis") || v(".mRet") || v(".mCosto") || v(".mProx") || v(".mVia");
+    const algo = v(".mDosis") || v(".mRet") || v(".mCosto") || v(".mProx") || v(".mVia") || v(".mFrec") !== "unica";
     if (!v(".mProd")) { if (algo) { alert("Falta el nombre de un medicamento."); m.querySelector(".mProd").focus(); return null; } continue; }
+    const c = calcPauta(m);
+    if (c.error) { alert(`${v(".mProd")}: ${c.error}`); return null; }
     meds.push({ producto: v(".mProd"), dosis: [v(".mDosis"), v(".mVia")].filter(Boolean).join(" · "),
-      retiroDias: Number(v(".mRet")) || 0, costo: Number(v(".mCosto")) || 0, proximaMs: isoAms(v(".mProx")) });
+      retiroDias: Number(v(".mRet")) || 0, costo: Number(v(".mCosto")) || 0, proximaMs: c.pauta ? null : isoAms(v(".mProx")),
+      ...(c.pauta ? { pauta: c.pauta, frecuencia: c.frecuencia } : {}) });
   }
   return meds;
 }
 function guardarTratamiento(ids, meds, fechaMs, notas, extra = {}) {
   const tratamientoId = doc(collection(db, "sanidad")).id;
+  const ahora = Date.now();
   meds.forEach(m => setDoc(doc(collection(db, "sanidad")), {
     aplicaA: "animal", loteId: "", animales: ids, aretes: ids.map(id => animales.get(id).arete), tipo: "tratamiento",
-    ...m, fechaMs, notas: notas + (meds.length > 1 ? ` · Tratamiento de ${meds.length} medicamentos` : ""),
+    ...m, fechaMs: m.pauta ? m.pauta.dosis[0] : fechaMs,
+    ...(m.pauta ? { pauta: { ...m.pauta, aplicadas: m.pauta.dosis.filter(t => t <= ahora + 15 * 60000).map(t => ({ t, ms: Math.min(t, ahora), usuario })) } } : {}),
+    notas: notas + (meds.length > 1 ? ` · Tratamiento de ${meds.length} medicamentos` : ""),
     tratamientoId, ...extra, usuario, creadoMs: Date.now()
   }).catch(errorGuardar));
 }
@@ -5098,6 +5241,9 @@ function calcularAlertas() {
   const venc = pend.filter(r => r.proximaMs < ahora), prox = pend.filter(r => r.proximaMs >= ahora && r.proximaMs - ahora <= 7 * DIA);
   if (venc.length) add("alta", "💉", `${venc.length} aplicación(es) de sanidad VENCIDA(S): ${[...new Set(venc.map(r => r.producto))].slice(0, 3).join(", ")}`, "sanidad", "san_venc");
   if (prox.length) add("media", "💉", `${prox.length} aplicación(es) de sanidad en los próximos 7 días`, "sanidad", "san_prox");
+  const porDar = dosisPorDar(), dAtr = porDar.filter(x => x.d.est === "atrasada"), dYa = porDar.filter(x => x.d.est === "pendiente" && x.d.t - ahora <= 2 * HORA);
+  if (dAtr.length) add("alta", "💊", `${dAtr.length} dosis atrasada(s): ${dAtr.slice(0, 3).map(x => `${x.r.producto} a ${(x.r.aretes || []).join(", ")}`).join("; ")}`, "sanidad", "dosis_atr");
+  if (dYa.length) add("media", "⏰", `${dYa.length} dosis en las próximas 2 horas: ${dYa.slice(0, 3).map(x => `${x.r.producto} ${horaCorta(x.d.t)}`).join(", ")}`, "sanidad", "dosis_ya");
   const hembras = act.filter(a => a.sexo === "Hembra").map(h => ({ h, r: estadoRepro(h.id) })).filter(x => x.r.partoEst);
   const atras = hembras.filter(x => x.r.partoEst < ahora), pronto = hembras.filter(x => x.r.partoEst >= ahora && x.r.partoEst - ahora <= 30 * DIA);
   if (atras.length) add("alta", "🤰", `${atras.length} parto(s) estimado(s) ya pasaron sin registrar: ${atras.slice(0, 4).map(x => x.h.arete).join(", ")}`, "repro", "parto_atras");
