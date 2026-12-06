@@ -2528,6 +2528,7 @@ async function renderDetalle(id, recargar) {
     ` : ""}
     <div class="fila"><h3>Sanidad</h3><button class="btn verde peq" id="btnSanAnimal">+ Registro</button></div>
     ${tablaSanidad(sanidad.filter(r => (r.animales || []).includes(a.id)).sort((x, y) => y.fechaMs - x.fechaMs), false)}
+    ${enHospital(a) ? '<button class="btn" id="btnClinicoEste">🩺 Cuadro clínico y tratamiento</button>' : ""}
     ${a.estado === "activo" ? `<div class="dos"><button class="btn" id="btnMoverEste">↔️ Mover de lote</button>${lotes.get(a.lote)?.tipo === "hospital" ? '<button class="btn verde" id="btnAltaEste">✔ Dar de alta</button>' : '<button class="btn rojo" id="btnHospEste">🏥 Al hospital</button>'}</div>` : ""}
     <button class="btn" id="btnBitacora">📄 Bitácora en Excel</button>
     ${a.estado === "activo" && puede("muerte") ? '<button class="btn rojo" id="btnMuerte">Registrar muerte</button>' : ""}`;
@@ -2535,6 +2536,7 @@ async function renderDetalle(id, recargar) {
   if ($("btnMoverEste")) $("btnMoverEste").onclick = () => formMoverAnimales([id]);
   if ($("btnAltaEste")) $("btnAltaEste").onclick = () => formAlta(id);
   if ($("btnHospEste")) $("btnHospEste").onclick = () => formHospital([id]);
+  if ($("btnClinicoEste")) $("btnClinicoEste").onclick = () => formClinico(id);
   $("btnBitacora").onclick = async () => {
     $("btnBitacora").disabled = true;
     try {
@@ -2616,6 +2618,7 @@ $("v-lotes").onclick = e => {
   if (t.dataset.editpot) formPotrero(t.dataset.editpot);
   if (t.dataset.alta) formAlta(t.dataset.alta);
   if (t.dataset.tratar) formTratar(t.dataset.tratar);
+  if (t.dataset.clinico) formClinico(t.dataset.clinico);
   if (t.dataset.salmat) formSalidaMaternidad(t.dataset.salmat);
   if (t.dataset.ver) abrirDetalle(t.dataset.ver);
   if (t.dataset.verlote) { ir("animales"); $("filtroLote").value = t.dataset.verlote; $("filtroEstado").value = "activo"; renderAnimales(); }
@@ -4330,7 +4333,7 @@ function moverAnimales(ids, destino, op = {}) {
     an.forEach(a => {
       const cambios = { lote: destino, loteAnterior: origen, fechaCambioLote: f };
       if (lD?.tipo === "hospital") cambios.hospital = { motivo: op.motivo || "", diagnostico: op.detalle || "", desdeMs: f };
-      else if (a.hospital) cambios.hospital = null;
+      else if (a.hospital) { cambios.hospital = null; cambios.hospitalHistorial = [...(a.hospitalHistorial || []), { ...a.hospital, cuadros: cuadrosDe(a), hastaMs: f }].slice(-20); }
       updateDoc(doc(db, "animales", a.id), cambios).catch(errorGuardar);
       Object.assign(a, cambios); n++;
     });
@@ -4385,11 +4388,12 @@ function renderHospital() {
     const trat = sanidad.filter(s => (s.animales || []).includes(a.id) && a.hospital?.desdeMs && s.fechaMs >= a.hospital.desdeMs - DIA);
     return `<div class="card" style="border-color:#b03a2e"><div class="fila"><b>${esc(a.arete)}${a.nombre ? " · " + esc(a.nombre) : ""}</b>
       <span class="chip ${d > 7 ? "mal" : "amar"}">${d != null ? d + " día" + (d === 1 ? "" : "s") : "—"}</span></div>
-      <div class="sub">${esc(a.hospital?.motivo || "Sin motivo")}${a.hospital?.diagnostico ? " · " + esc(a.hospital.diagnostico) : ""}</div>
+      ${cuadrosDe(a).map(c => `<div style="margin-top:4px;font-size:14px${c.estado === "resuelto" ? ";color:var(--suave);text-decoration:line-through" : ""}">🩺 <b>${esc(c.motivo)}</b>${c.diagnostico ? " · " + esc(c.diagnostico) : ""}${c.estado === "resuelto" ? " ✔" : ""}</div>`).join("")}
+      ${a.hospital?.evolucion?.length ? (e => `<div class="sub" style="margin-top:4px">📝 ${fecha(e.fechaMs)}: ${esc(e.texto)}</div>`)(a.hospital.evolucion[a.hospital.evolucion.length - 1]) : ""}
       <div class="sub">Viene de: ${esc(nombreLote(a.loteAnterior))}</div>
       ${trat.length ? `<div style="margin-top:8px">${[...trat].sort((x, y) => y.fechaMs - x.fechaMs).map(t => `<span class="chip" style="margin:0 6px 6px 0">💊 ${esc(t.producto)}${t.dosis ? " · " + esc(t.dosis) : ""} <span style="font-weight:400;opacity:.7">${fecha(t.fechaMs)}</span></span>`).join("")}</div>` : ""}
       ${retiroHasta(a.id) ? `<div class="sub">Retiro hasta ${fecha(retiroHasta(a.id))}</div>` : ""}
-      <button class="btn peq" style="width:100%;margin-top:8px" data-tratar="${a.id}">💉 Aplicar tratamiento</button>
+      <div class="dos" style="margin-top:8px"><button class="btn peq" data-clinico="${a.id}">🩺 Cuadro clínico</button><button class="btn peq" data-tratar="${a.id}">💉 Tratamiento</button></div>
       <div class="dos" style="margin-top:8px"><button class="btn verde peq" data-alta="${a.id}">✔ Dar de alta</button><button class="btn gris peq" data-ver="${a.id}">Ver ficha</button></div></div>`;
   }).join("") : "";
 }
@@ -4507,13 +4511,18 @@ function formMoverAnimales(pre, destinoTipo) {
 }
 
 function formHospital(pre) {
+  const ya = pre.filter(id => enHospital(animales.get(id)));
+  pre = pre.filter(id => !ya.includes(id));
+  if (ya.length === 1 && !pre.length) return formClinico(ya[0], true);
+  if (ya.length && !pre.length) return alert(`${ya.map(id => animales.get(id).arete).join(", ")} ya están en el hospital. Usa "🩺 Cuadro clínico" en cada uno para actualizarlo.`);
   const lista = new Set(pre);
   abrirModal(`<h2>🏥 Ingreso a hospital</h2>
+    ${ya.length ? `<div class="aviso" style="background:#fff7e3;color:#6b4a00">${ya.map(id => esc(animales.get(id).arete)).join(", ")} ya estaba${ya.length > 1 ? "n" : ""} en el hospital y no se reingresa${ya.length > 1 ? "n" : ""}. Para actualizar su cuadro usa "🩺 Cuadro clínico".</div>` : ""}
     <label>Arete</label>
     <div class="fila"><input id="hoArete" list="dlAretes" autocomplete="off" placeholder="Escribe el arete"><button class="btn peq" id="hoMas">Agregar</button></div>
     <div id="hoLista" style="margin-top:8px"></div>
     <div class="dos">
-      <div><label>Motivo *</label><select id="hoMotivo"><option>Enfermo</option><option>En observación</option><option>Lesionado / cojera</option><option>Problema posparto</option><option>Bajo de peso</option><option>Otro</option></select></div>
+      <div><label>Motivo *</label><select id="hoMotivo">${MOTIVOS_HOSP.map(m => `<option>${m}</option>`).join("")}</select></div>
       <div><label>Fecha</label><input id="hoFecha" type="date" value="${hoyISO()}"></div>
     </div>
     <label>Diagnóstico / síntomas</label><input id="hoDiag" placeholder="Ej: fiebre, diarrea, neumonía...">
@@ -4528,7 +4537,10 @@ function formHospital(pre) {
     const a = buscarArete($("hoArete").value);
     if (!a) return alert("Arete no registrado.");
     if (a.estado !== "activo") return alert("Ese animal no está activo.");
-    if (lotes.get(a.lote)?.tipo === "hospital") return alert("Ya está en el hospital.");
+    if (enHospital(a)) {
+      if (confirm(`${a.arete} ya está en el hospital.\n\n¿Abrir su cuadro clínico para actualizarlo, agregar otra enfermedad o darle medicamentos?`)) { cerrarModal(); formClinico(a.id); }
+      return;
+    }
     lista.add(a.id); $("hoArete").value = ""; pintar();
   };
   $("hoTrat").onchange = () => $("hoTratBox").classList.toggle("oculto", !$("hoTrat").checked);
@@ -4593,12 +4605,12 @@ function leerMedicinas(id) {
   }
   return meds;
 }
-function guardarTratamiento(ids, meds, fechaMs, notas) {
+function guardarTratamiento(ids, meds, fechaMs, notas, extra = {}) {
   const tratamientoId = doc(collection(db, "sanidad")).id;
   meds.forEach(m => setDoc(doc(collection(db, "sanidad")), {
     aplicaA: "animal", loteId: "", animales: ids, aretes: ids.map(id => animales.get(id).arete), tipo: "tratamiento",
     ...m, fechaMs, notas: notas + (meds.length > 1 ? ` · Tratamiento de ${meds.length} medicamentos` : ""),
-    tratamientoId, usuario, creadoMs: Date.now()
+    tratamientoId, ...extra, usuario, creadoMs: Date.now()
   }).catch(errorGuardar));
 }
 // Aplicar un tratamiento (uno o varios medicamentos) a un animal que ya está en el hospital
@@ -4619,6 +4631,84 @@ function formTratar(id) {
     const f = $("trFecha").value === hoyISO() ? Date.now() : (isoAms($("trFecha").value) || Date.now());
     guardarTratamiento([id], meds, f, "Hospital: " + (a.hospital?.motivo || "") + ($("trNotas").value.trim() ? " · " + $("trNotas").value.trim() : ""));
     cerrarModal(); refrescar();
+  };
+}
+
+// ---------- Cuadro clínico de un animal hospitalizado ----------
+// a.hospital = { motivo, diagnostico, desdeMs, cuadros: [{ id, motivo, diagnostico, desdeMs, estado, resueltoMs }], evolucion: [{ fechaMs, texto, usuario }] }
+// motivo y diagnostico se mantienen como resumen de los cuadros activos (los usan alertas, Excel y el alta).
+const MOTIVOS_HOSP = ["Enfermo", "En observación", "Lesionado / cojera", "Problema posparto", "Bajo de peso", "Otro"];
+const enHospital = a => !!a && a.estado === "activo" && lotes.get(a.lote)?.tipo === "hospital";
+function cuadrosDe(a) {
+  const h = a?.hospital;
+  if (!h) return [];
+  if (Array.isArray(h.cuadros) && h.cuadros.length) return h.cuadros;
+  return [{ id: "c0", motivo: h.motivo || "Sin motivo", diagnostico: h.diagnostico || "", desdeMs: h.desdeMs || Date.now(), estado: "activo" }];
+}
+function resumenCuadros(cuadros) {
+  const act = cuadros.filter(c => c.estado !== "resuelto"), base = act.length ? act : cuadros;
+  return { motivo: [...new Set(base.map(c => c.motivo))].join(" + "), diagnostico: base.map(c => c.diagnostico).filter(Boolean).join("; ") };
+}
+function formClinico(id, desdeIngreso) {
+  const a = animales.get(id);
+  if (!enHospital(a)) return alert("Ese animal ya no está en el hospital.");
+  const cuadros = cuadrosDe(a).map(c => ({ ...c })), evol = a.hospital?.evolucion || [];
+  const dias = a.hospital?.desdeMs ? Math.floor((Date.now() - a.hospital.desdeMs) / DIA) : null;
+  abrirModal(`<h2>🩺 Cuadro clínico · ${esc(a.arete)}${a.nombre ? " · " + esc(a.nombre) : ""}</h2>
+    ${desdeIngreso ? '<div class="aviso" style="background:#fff7e3;color:#6b4a00">Este animal ya está en el hospital: no se reingresa. Aquí puedes actualizar su cuadro, agregar otra enfermedad y darle medicamentos.</div>' : ""}
+    <div class="sub">En hospital ${a.hospital?.desdeMs ? "desde " + fecha(a.hospital.desdeMs) : ""}${dias != null ? ` · ${dias} día${dias === 1 ? "" : "s"}` : ""}</div>
+    <label>Fecha</label><input id="clFecha" type="date" value="${hoyISO()}">
+    <h3>Cuadros de enfermedad</h3>
+    <div id="clCuadros">${cuadros.map((c, i) => `<div class="card cuadro" data-i="${i}" style="padding:12px;margin-bottom:10px${c.estado === "resuelto" ? ";opacity:.75" : ""}">
+      <div class="fila"><b>🩺 ${esc(c.motivo)}</b><select class="cEstado" style="width:auto;margin:0;padding:8px 12px;font-size:14px">
+        <option value="activo">En tratamiento</option><option value="resuelto" ${c.estado === "resuelto" ? "selected" : ""}>✔ Resuelto</option></select></div>
+      <div class="sub">Desde ${fecha(c.desdeMs)}${c.resueltoMs ? " · resuelto " + fecha(c.resueltoMs) : ""}</div>
+      <label>Diagnóstico / síntomas</label><input class="cDiag" value="${esc(c.diagnostico)}" placeholder="Actualiza el diagnóstico">
+    </div>`).join("")}</div>
+    <button type="button" class="btn gris" id="clNuevoBtn">➕ Agregar otro cuadro de enfermedad</button>
+    <div id="clNuevo" class="card oculto" style="padding:12px;margin-top:10px">
+      <div class="fila"><b>🆕 Nuevo cuadro</b><button type="button" class="btn gris peq" id="clNuevoNo">✕</button></div>
+      <label>Motivo</label><select id="clMotivo">${MOTIVOS_HOSP.map(m => `<option>${m}</option>`).join("")}</select>
+      <label>Diagnóstico / síntomas *</label><input id="clDiag" placeholder="Ej: diarrea, miasis, mastitis...">
+    </div>
+    <label>📝 Nota de evolución</label><textarea id="clNota" rows="2" placeholder="Ej: 39,8 °C, come mejor, sigue con tos..."></textarea>
+    <label class="chk" style="color:var(--texto);font-size:15px;margin-top:12px"><input type="checkbox" id="clTrat"> 💉 Suministrar medicamentos ahora</label>
+    <div id="clTratBox" class="oculto">${cajaMedicinas("clMed")}</div>
+    <button class="btn verde" id="clOk">Guardar cuadro clínico</button><button class="btn gris" id="clNo">Cancelar</button>
+    ${evol.length ? `<h3>Evolución</h3>${[...evol].sort((x, y) => y.fechaMs - x.fechaMs).slice(0, 8).map(e => `<div class="card" style="padding:10px 12px;margin-bottom:8px"><div class="sub">${fecha(e.fechaMs)}${e.usuario ? " · " + esc(e.usuario) : ""}</div>${esc(e.texto)}</div>`).join("")}` : ""}`);
+  activarMedicinas("clMed");
+  $("clNuevoBtn").onclick = () => { $("clNuevo").classList.remove("oculto"); $("clNuevoBtn").classList.add("oculto"); $("clDiag").focus(); };
+  $("clNuevoNo").onclick = () => { $("clNuevo").classList.add("oculto"); $("clNuevoBtn").classList.remove("oculto"); $("clDiag").value = ""; };
+  $("clTrat").onchange = () => $("clTratBox").classList.toggle("oculto", !$("clTrat").checked);
+  $("clNo").onclick = cerrarModal;
+  $("clOk").onclick = () => {
+    const f = $("clFecha").value === hoyISO() ? Date.now() : (isoAms($("clFecha").value) || Date.now());
+    const nuevo = !$("clNuevo").classList.contains("oculto");
+    if (nuevo && !$("clDiag").value.trim()) return alert("Escribe el diagnóstico o síntomas del nuevo cuadro.");
+    const meds = $("clTrat").checked ? leerMedicinas("clMed") : [];
+    if (meds === null) return;
+    if ($("clTrat").checked && !meds.length) return alert("Indica al menos un medicamento.");
+    // Actualizar los cuadros existentes
+    $("clCuadros").querySelectorAll(".cuadro").forEach(el => {
+      const c = cuadros[Number(el.dataset.i)], est = el.querySelector(".cEstado").value;
+      c.diagnostico = el.querySelector(".cDiag").value.trim();
+      if (est === "resuelto" && c.estado !== "resuelto") c.resueltoMs = f;
+      if (est === "activo") delete c.resueltoMs;
+      c.estado = est;
+    });
+    let cNuevo = null;
+    if (nuevo) { cNuevo = { id: "c" + Date.now().toString(36), motivo: $("clMotivo").value, diagnostico: $("clDiag").value.trim(), desdeMs: f, estado: "activo" }; cuadros.push(cNuevo); }
+    const nota = $("clNota").value.trim();
+    const hospital = { ...a.hospital, ...resumenCuadros(cuadros), cuadros,
+      evolucion: nota ? [...evol, { fechaMs: f, texto: nota, usuario }].slice(-60) : evol };
+    updateDoc(doc(db, "animales", id), { hospital }).catch(errorGuardar);
+    a.hospital = hospital;
+    if (meds.length) {
+      const c = cNuevo || cuadros.find(x => x.estado !== "resuelto") || cuadros[0];
+      guardarTratamiento([id], meds, f, "Hospital: " + c.motivo + (c.diagnostico ? " · " + c.diagnostico : ""), { cuadroId: c.id });
+    }
+    cerrarModal(); refrescar();
+    if (cuadros.every(c => c.estado === "resuelto") && confirm("Todos los cuadros están resueltos. ¿Dar de alta ahora?")) formAlta(id);
   };
 }
 
