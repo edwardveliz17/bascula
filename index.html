@@ -141,6 +141,168 @@
   #splash .marca { position: relative; z-index: 2; text-align: center; color: #0b5e3b; margin-top: 30vh; }
   #splash .marca b { display: block; font-size: 24px; margin-top: 10px; }
   #splash .ver { position: absolute; bottom: 24px; left: 0; right: 0; text-align: center; color: #b7c4bc; font-size: 13px; z-index: 2; }
+
+  /* =====================================================================
+     TEMA v3 · más curvas, color y profundidad (se aplica sobre lo anterior)
+     ===================================================================== */
+  :root {
+    --grad: linear-gradient(135deg, #06543a 0%, #0f8a52 45%, #3fb55f 75%, #a6d63c 100%);
+    --grad-azul: linear-gradient(135deg, #1d4e9e 0%, #2f7fd6 60%, #4fb3ff 100%);
+    --grad-rojo: linear-gradient(135deg, #b3261e 0%, #e2533f 70%, #ff8a5c 100%);
+    --grad-oro: linear-gradient(135deg, #e09b00 0%, #f7c43c 100%);
+    --fondo: #eef4f0;
+    --sombra: 0 1px 2px rgba(16,60,36,.06), 0 8px 24px -6px rgba(16,60,36,.16);
+    --sombra-alta: 0 2px 4px rgba(16,60,36,.06), 0 18px 40px -10px rgba(16,60,36,.30);
+    --radio: 24px;
+  }
+  body {
+    background:
+      radial-gradient(900px 500px at 110% 30%, rgba(166,214,60,.16), transparent 60%),
+      radial-gradient(700px 500px at -20% 70%, rgba(15,138,82,.12), transparent 60%),
+      var(--fondo);
+    background-attachment: fixed;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* --- Encabezado: degradado vivo con burbujas decorativas --- */
+  header { position: relative; overflow: hidden; padding: 18px 18px 58px; border-radius: 0 0 38px 38px; box-shadow: 0 14px 34px -14px rgba(6,84,58,.6); }
+  header::before, header::after { content: ""; position: absolute; border-radius: 50%; pointer-events: none; }
+  header::before { width: 260px; height: 260px; right: -90px; top: -120px; background: radial-gradient(circle, rgba(255,255,255,.28), rgba(255,255,255,0) 70%); }
+  header::after { width: 180px; height: 180px; left: -60px; bottom: -110px; background: radial-gradient(circle, rgba(214,255,120,.35), rgba(214,255,120,0) 70%); }
+  header > * { position: relative; z-index: 1; }
+  .avatar { width: 48px; height: 48px; background: linear-gradient(145deg, rgba(255,255,255,.35), rgba(255,255,255,.08)); box-shadow: 0 6px 16px rgba(0,0,0,.18); backdrop-filter: blur(4px); }
+  #saludo { font-weight: 800; letter-spacing: -.3px; text-shadow: 0 2px 10px rgba(0,0,0,.15); }
+  .campana { background: rgba(255,255,255,.16); border-radius: 50%; width: 46px; height: 46px; font-size: 22px; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.35); }
+  .campana .badge { background: #ffd43b; color: #5a3d00; border-color: #0f8a52; animation: latido 2s infinite; }
+  @keyframes latido { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
+  .hdr-acc button { background: rgba(255,255,255,.18); border: 0; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.45); backdrop-filter: blur(6px); padding: 7px 15px; }
+  .hdr-acc button:active { transform: scale(.95); }
+  main { margin-top: -38px; }
+
+  /* --- Aparición suave de cada pantalla --- */
+  .vista.activa { animation: entrar .38s cubic-bezier(.2,.8,.2,1); }
+  @keyframes entrar { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+  /* --- Tarjetas: más redondas, sin borde, con profundidad --- */
+  .card { border: 0; border-radius: var(--radio); padding: 16px; box-shadow: var(--sombra); transition: transform .15s, box-shadow .15s; }
+  .card .card { background: var(--campo); border-radius: 18px; }
+  .card[style*="border-color"] { border-style: solid; border-width: 0 0 0 6px; }
+  .card.click:active { transform: scale(.975); box-shadow: var(--sombra-alta); }
+  .vista > h2:first-child, .vista > .fila:first-child, #v-pesar > .fila { border-radius: var(--radio) !important; }
+  .vista > h2:first-child, .vista > .fila:first-child h2 { font-weight: 800; letter-spacing: -.3px; }
+
+  /* Títulos de sección con barrita de color */
+  h3 { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 800; margin: 26px 2px 10px; letter-spacing: -.2px; }
+  h3::after { content: ""; flex: 1; height: 3px; border-radius: 3px; background: linear-gradient(90deg, rgba(15,138,82,.35), rgba(15,138,82,0)); }
+
+  /* --- Tarjeta principal del inicio --- */
+  .heroe { border-radius: 30px; box-shadow: var(--sombra-alta); }
+  .heroe-top { position: relative; overflow: hidden; padding: 16px 18px; }
+  .heroe-top::after { content: ""; position: absolute; width: 140px; height: 140px; right: -40px; top: -70px; border-radius: 50%; background: rgba(255,255,255,.16); }
+  .heroe-top > * { position: relative; z-index: 1; }
+  .pildora { background: rgba(255,255,255,.2); border: 0; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.7); }
+  .grande { font-weight: 800; letter-spacing: -1.5px; background: linear-gradient(135deg, #06543a, #1aa35c); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .grande small { color: #4b6a57; -webkit-text-fill-color: #4b6a57; }
+  .caja { border: 0; background: linear-gradient(160deg, #f4faf6, #eaf5ee); border-radius: 22px; box-shadow: inset 0 0 0 1.5px #dcebe1; }
+  .barra { height: 14px; background: #dfeae3; box-shadow: inset 0 1px 3px rgba(0,0,0,.08); }
+  .barra div { box-shadow: 0 0 12px rgba(63,181,95,.6); }
+  .segmento { border: 0; box-shadow: var(--sombra); padding: 4px; gap: 2px; }
+  .segmento button { border-radius: 999px; transition: background .2s, color .2s; }
+  .segmento button + button { border-left: 0; }
+  .segmento button.on { box-shadow: 0 4px 12px rgba(15,138,82,.4); }
+
+  /* --- Indicadores: fichas de colores --- */
+  .stats { gap: 10px; }
+  .stats div { position: relative; overflow: hidden; border: 0; border-radius: 20px; padding: 14px 4px 12px; box-shadow: var(--sombra); background: #fff; }
+  .stats div::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--c, #0f8a52); }
+  .stats div::after { content: ""; position: absolute; width: 60px; height: 60px; right: -22px; bottom: -26px; border-radius: 50%; background: var(--c, #0f8a52); opacity: .1; }
+  .stats b { font-size: 20px; font-weight: 800; color: var(--c, var(--texto)); letter-spacing: -.5px; }
+  .stats > div:nth-child(4n+1) { --c: #0f8a52; }
+  .stats > div:nth-child(4n+2) { --c: #2f7fd6; }
+  .stats > div:nth-child(4n+3) { --c: #d98a00; }
+  .stats > div:nth-child(4n+4) { --c: #8e44ad; }
+  #inKpi2 > div:nth-child(3) { --c: #d9443a; }
+  .card .stats div { background: #fff; box-shadow: 0 2px 8px rgba(16,60,36,.08); }
+
+  /* --- Botones: degradados con brillo y efecto al tocar --- */
+  button.btn { border-radius: 18px; background: var(--grad-azul); box-shadow: 0 8px 18px -6px rgba(47,127,214,.6); transition: transform .12s, box-shadow .12s, filter .12s; letter-spacing: .2px; }
+  button.btn:active { transform: scale(.96); filter: brightness(1.08); }
+  button.verde { background: var(--grad); box-shadow: 0 8px 18px -6px rgba(15,138,82,.65); }
+  button.rojo { background: var(--grad-rojo); box-shadow: 0 8px 18px -6px rgba(217,68,58,.6); }
+  button.gris { background: #fff; color: var(--texto); border: 0; box-shadow: inset 0 0 0 1.5px var(--borde), 0 2px 6px rgba(16,60,36,.06); }
+  button.peq { border-radius: 14px; }
+  button:disabled { filter: grayscale(.4); box-shadow: none; }
+  .enlace { color: #0f8a52; }
+
+  /* --- Campos de texto --- */
+  input, select, textarea { border-radius: 16px; border: 0; background: #fff; box-shadow: inset 0 0 0 1.5px var(--borde); transition: box-shadow .15s; }
+  .card input, .card select, .card textarea, #modalBody input, #modalBody select, #modalBody textarea { background: var(--campo); }
+  input:focus, select:focus, textarea:focus { background: #fff; box-shadow: inset 0 0 0 2px #1aa35c, 0 0 0 4px rgba(26,163,92,.15); }
+  .chk input { box-shadow: none; }
+
+  /* --- Visor de la báscula: pantalla brillante --- */
+  .visor { position: relative; overflow: hidden; border-radius: 28px; padding: 24px 14px 20px;
+    background: radial-gradient(120% 90% at 50% 0%, #163a26 0%, #07110b 70%);
+    box-shadow: inset 0 0 0 2px rgba(57,255,122,.25), inset 0 -20px 40px rgba(0,0,0,.4), 0 16px 34px -12px rgba(6,40,22,.7); }
+  .visor::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 2px, transparent 2px 4px); }
+  .peso { font-size: 68px; text-shadow: 0 0 18px rgba(57,255,122,.65), 0 0 2px #b8ffd0; letter-spacing: 2px; }
+  .estab { display: inline-block; padding: 3px 12px; border-radius: 999px; background: rgba(241,196,15,.12); }
+  .estab.si { background: rgba(46,204,113,.15); }
+  .punto { box-shadow: 0 0 0 4px rgba(192,57,43,.18); }
+  .punto.ok { box-shadow: 0 0 0 4px rgba(34,163,90,.22), 0 0 10px #22a35a; }
+
+  /* --- Chips y avisos --- */
+  .chip { padding: 4px 11px; }
+  .aviso { border-radius: 18px; }
+  .resultado { border: 0; border-radius: 22px; background: linear-gradient(160deg, #effaf2, #e2f5e8); box-shadow: inset 0 0 0 1.5px #a8dfbb; }
+  .alerta { display: flex; align-items: center; gap: 12px; padding: 12px 14px !important; background: var(--bg, #fff); }
+  .alerta .ico { flex: none; width: 40px; height: 40px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 20px; background: var(--c); box-shadow: 0 6px 14px -6px var(--c); }
+  .alerta .txt { flex: 1; min-width: 0; font-size: 14.5px; line-height: 1.35; }
+  .alerta .flecha { color: var(--c); font-size: 22px; font-weight: 800; }
+  .alerta.alta { --c: #e2533f; --bg: linear-gradient(100deg, #fff1ee, #fff 70%); }
+  .alerta.media { --c: #f0a500; --bg: linear-gradient(100deg, #fff7e3, #fff 70%); }
+  .alerta.baja { --c: #5f8f73; --bg: linear-gradient(100deg, #eef5f0, #fff 70%); }
+  .alerta.buena { --c: #1aa35c; --bg: linear-gradient(100deg, #e6f8ec, #fff 70%); }
+
+  /* --- Lista de animales con "foto" circular --- */
+  .ani { display: flex; align-items: center; gap: 12px; }
+  .ani-foto { flex: none; width: 48px; height: 48px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 24px; background: linear-gradient(145deg, #d9f2e2, #b7e3c6); box-shadow: inset 0 -3px 0 rgba(0,0,0,.06); }
+  .ani-foto.h { background: linear-gradient(145deg, #fde4ef, #f7c6dc); }
+  .ani-info { flex: 1; min-width: 0; }
+  .ani-kg { font-weight: 800; padding: 4px 10px; border-radius: 12px; background: #eaf6ee; color: #0b6b45; white-space: nowrap; }
+  .meta { height: 6px; border-radius: 6px; background: #e4ece7; margin-top: 8px; overflow: hidden; }
+  .meta div { height: 100%; border-radius: 6px; background: var(--grad); }
+
+  /* --- Tablas --- */
+  table { border-radius: 18px; box-shadow: var(--sombra); }
+  th { background: linear-gradient(180deg, #f2f8f4, #e9f2ec); text-transform: uppercase; letter-spacing: .4px; font-size: 11px; }
+  tr:last-child td { border-bottom: 0; }
+
+  /* --- Menú inferior flotante --- */
+  nav { left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); padding: 7px 5px; border-radius: 28px;
+    background: rgba(255,255,255,.88); backdrop-filter: blur(14px) saturate(1.6); -webkit-backdrop-filter: blur(14px) saturate(1.6);
+    box-shadow: 0 12px 34px -8px rgba(6,60,36,.38), inset 0 0 0 1px rgba(255,255,255,.8); max-width: 620px; margin: 0 auto; }
+  nav::before { display: none; }
+  nav button { position: relative; border-radius: 20px; padding: 6px 0 5px; font-size: 10.5px; transition: color .2s; }
+  nav button span { width: 40px; height: 30px; margin: 0 auto 2px; display: flex; align-items: center; justify-content: center; border-radius: 15px; font-size: 19px; transition: transform .25s cubic-bezier(.3,1.6,.5,1), background .2s; }
+  nav button.activo { color: #0b6b45; font-weight: 800; }
+  nav button.activo span { background: var(--grad); box-shadow: 0 6px 14px -4px rgba(15,138,82,.7); transform: translateY(-3px) scale(1.06); }
+  nav button:active span { transform: scale(.88); }
+  body { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
+  #avisoVersion { bottom: calc(100px + env(safe-area-inset-bottom)); border-radius: 20px; }
+
+  /* --- Ventana emergente --- */
+  #modal { background: rgba(6,30,18,.45); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+  #modal.abierto #modalBody { animation: subir .32s cubic-bezier(.2,.9,.25,1); }
+  #modalBody { border-radius: 32px 32px 0 0; padding-top: 22px; }
+  @keyframes subir { from { transform: translateY(60px); opacity: .4; } to { transform: none; opacity: 1; } }
+
+  /* --- Login y bienvenida --- */
+  #login > div:first-child { border-radius: 0 0 40px 40px !important; box-shadow: 0 14px 34px -14px rgba(6,84,58,.6); }
+  #splash .marca img { animation: flotar 2.4s ease-in-out infinite; }
+  @keyframes flotar { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
@@ -2134,13 +2296,16 @@ function renderAnimales(mas) {
   $("cuentaAnimales").textContent = lista.length + " animales" + (lista.length > limiteAnimales ? ` · mostrando ${limiteAnimales}` : "");
   $("listaAnimales").innerHTML = lista.length ? lista.slice(0, limiteAnimales).map(a => {
     const obj = lotes.get(a.lote)?.pesoObjetivo;
-    return `<div class="card click" data-id="${a.id}">
-      <div class="fila"><b>${esc(a.arete)} ${a.nombre ? "· " + esc(a.nombre) : ""}</b><b>${kg(a.pesoActual)}</b></div>
+    return `<div class="card click" data-id="${a.id}"><div class="ani">
+      <div class="ani-foto${a.sexo === "Hembra" ? " h" : ""}">${a.sexo === "Hembra" ? "🐄" : "🐂"}</div>
+      <div class="ani-info">
+      <div class="fila"><b>${esc(a.arete)} ${a.nombre ? "· " + esc(a.nombre) : ""}</b><span class="ani-kg">${kg(a.pesoActual)}</span></div>
       <div class="fila sub" style="margin-top:4px"><span>${esc(a.sexo || "")} · ${esc(nombreLote(a.lote))}</span><span>GDP ${gdpTxt(a.gdpTotal)}</span></div>
+      ${obj && a.estado === "activo" && a.pesoActual > 0 ? `<div class="meta"><div style="width:${Math.min(100, a.pesoActual / obj * 100)}%"></div></div>` : ""}
       ${obj && a.pesoActual >= obj && a.estado === "activo" ? '<div style="margin-top:6px"><span class="chip ok">Listo para venta</span></div>' : ""}
       ${a.estado === "activo" && lotes.get(a.lote)?.tipo === "hospital" ? '<div style="margin-top:6px"><span class="chip mal">🏥 Hospital</span></div>' : ""}
-      ${a.estado === "activo" && lotes.get(a.lote)?.tipo === "maternidad" ? '<div style="margin-top:6px"><span class="chip" style="background:#8E44AD">🍼 Maternidad</span></div>' : ""}
-    </div>`;
+      ${a.estado === "activo" && lotes.get(a.lote)?.tipo === "maternidad" ? '<div style="margin-top:6px"><span class="chip" style="background:#8E44AD;color:#fff">🍼 Maternidad</span></div>' : ""}
+    </div></div></div>`;
   }).join("") + (lista.length > limiteAnimales ? `<button class="btn gris" id="btnMasAnimales">Mostrar ${Math.min(100, lista.length - limiteAnimales)} más</button>` : "")
     : '<div class="vacio">No hay animales con ese filtro.</div>';
 }
@@ -2308,7 +2473,9 @@ function grafica(ps) {
     <line x1="${m.l}" y1="${H - m.b}" x2="${W - m.r}" y2="${H - m.b}" stroke="#2d5a3f"/>
     <text x="2" y="${Y(y1) + 10}">${num(y1)}</text><text x="2" y="${H - m.b}">${num(y0)}</text>
     <text x="${m.l}" y="${H - 6}">${fecha(x0)}</text><text x="${W - m.r}" y="${H - 6}" text-anchor="end">${fecha(x1)}</text>
-    <polyline points="${pts}" fill="none" stroke="#0f7a4f" stroke-width="2.5"/>
+    <defs><linearGradient id="gArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1aa35c" stop-opacity=".35"/><stop offset="1" stop-color="#1aa35c" stop-opacity="0"/></linearGradient></defs>
+    <polygon points="${X(x0).toFixed(1)},${H - m.b} ${pts} ${X(ps[ps.length - 1].fechaMs).toFixed(1)},${H - m.b}" fill="url(#gArea)"/>
+    <polyline points="${pts}" fill="none" stroke="#0f8a52" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
     ${ps.map(p => `<circle cx="${X(p.fechaMs).toFixed(1)}" cy="${Y(p.peso).toFixed(1)}" r="3.5" fill="#0f7a4f"/>`).join("")}
   </svg>`;
 }
@@ -4663,15 +4830,16 @@ function grafBarrasH(items, fmt, color) {
   if (!items.length) return '<div class="vacio">Sin datos todavía.</div>';
   const max = Math.max(...items.map(i => i.v), 1);
   return items.map(i => `<div style="margin:6px 0"><div class="fila sub"><span style="color:var(--texto)">${esc(i.t)}</span><span>${fmt(i.v)}${i.extra ? " · " + i.extra : ""}</span></div>
-    <div style="background:var(--campo);border-radius:6px;height:12px;margin-top:3px"><div style="width:${Math.max(2, i.v / max * 100)}%;height:12px;border-radius:6px;background:${color}"></div></div></div>`).join("");
+    <div style="background:#e4ece7;border-radius:8px;height:14px;margin-top:4px;overflow:hidden"><div style="width:${Math.max(2, i.v / max * 100)}%;height:14px;border-radius:8px;background:linear-gradient(90deg, ${color}aa, ${color})"></div></div></div>`).join("");
 }
 function grafBarrasV(items, fmt, color) {
   if (!items.some(i => i.v > 0)) return '<div class="vacio">Sin datos todavía.</div>';
   const max = Math.max(...items.map(i => i.v), 1), W = 600, H = 170, bw = W / items.length;
-  return `<svg viewBox="0 0 ${W} ${H + 34}" width="100%">${items.map((i, k) => {
+  const gid = "gb" + Math.random().toString(36).slice(2, 8);
+  return `<svg viewBox="0 -14 ${W} ${H + 48}" width="100%"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}"/><stop offset="1" stop-color="${color}" stop-opacity=".45"/></linearGradient></defs>${items.map((i, k) => {
     const h = i.v / max * H, x = k * bw + bw * 0.15, w = bw * 0.7;
-    return `<rect x="${x}" y="${H - h + 14}" width="${w}" height="${Math.max(h, 1)}" rx="4" fill="${color}"/>
-      <text x="${x + w / 2}" y="${H - h + 10}" text-anchor="middle" style="fill:#e8f0ea;font-size:12px">${i.v ? fmt(i.v) : ""}</text>
+    return `<rect x="${x}" y="${H - h + 14}" width="${w}" height="${Math.max(h, 1)}" rx="12" fill="url(#${gid})"/>
+      <text x="${x + w / 2}" y="${H - h + 8}" text-anchor="middle" style="fill:#33493c;font-size:13px;font-weight:700">${i.v ? fmt(i.v) : ""}</text>
       <text x="${x + w / 2}" y="${H + 30}" text-anchor="middle" style="font-size:12px">${esc(i.t)}</text>`;
   }).join("")}</svg>`;
 }
@@ -4734,10 +4902,9 @@ function renderInicio() {
   renderHeroe();
   const urg = al.filter(a => a.nivel === "alta" || a.nivel === "media").length;
   $("campanaN").textContent = urg; $("campanaN").classList.toggle("oculto", !urg);
-  const color = { alta: "#b03a2e", media: "#b7950b", baja: "#2d5a3f", buena: "#1e6b3d" };
-  $("inAlertas").innerHTML = al.length ? al.map(a => `<div class="card click" ${a.vista ? `data-ira="${a.vista}"` : ""} style="border-left:5px solid ${color[a.nivel]};padding:10px 12px">
-      <div class="fila"><span>${a.icono} ${esc(a.texto)}</span>${a.vista ? '<span class="sub">›</span>' : ""}</div></div>`).join("")
-    : '<div class="card" style="border-left:5px solid #1e6b3d">✔ Todo en orden: no hay alertas.</div>';
+  $("inAlertas").innerHTML = al.length ? al.map(a => `<div class="card alerta ${a.nivel}${a.vista ? " click" : ""}" ${a.vista ? `data-ira="${a.vista}"` : ""}>
+      <span class="ico">${a.icono}</span><span class="txt">${esc(a.texto)}</span>${a.vista ? '<span class="flecha">›</span>' : ""}</div>`).join("")
+    : '<div class="card alerta buena"><span class="ico">✔</span><span class="txt">Todo en orden: no hay alertas.</span></div>';
 
   const ls = [...lotes.values()].map(l => { const an = act.filter(a => a.lote === l.id && a.pesoActual > 0); return { t: l.nombre, v: prom(an.map(a => a.pesoActual)) || 0, extra: an.length + " anim." }; })
     .filter(x => x.v > 0).sort((a, b) => b.v - a.v);
@@ -4747,13 +4914,13 @@ function renderInicio() {
     const paso = 50, min = Math.floor(Math.min(...conPeso.map(a => a.pesoActual)) / paso) * paso, max = Math.max(...conPeso.map(a => a.pesoActual));
     for (let x = min; x <= max; x += paso) rangos.push({ t: `${x}`, v: conPeso.filter(a => a.pesoActual >= x && a.pesoActual < x + paso).length });
   }
-  $("inGrafDist").innerHTML = rangos.length ? grafBarrasV(rangos.slice(0, 14), v => v, "#5a8ac6") + '<div class="sub">Cantidad de animales por rango de peso (kg)</div>' : '<div class="vacio">Sin pesos todavía.</div>';
+  $("inGrafDist").innerHTML = rangos.length ? grafBarrasV(rangos.slice(0, 14), v => v, "#2f7fd6") + '<div class="sub">Cantidad de animales por rango de peso (kg)</div>' : '<div class="vacio">Sin pesos todavía.</div>';
   const MES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"], hoy = new Date(), vm = [];
   for (let i = 5; i >= 0; i--) {
     const d = new Date(hoy.getFullYear(), hoy.getMonth() - i, 1), d2 = new Date(hoy.getFullYear(), hoy.getMonth() - i + 1, 1);
     vm.push({ t: MES[d.getMonth()], v: ventas.filter(v => v.fechaMs >= d.getTime() && v.fechaMs < d2.getTime()).reduce((t, v) => t + (v.total || 0), 0) });
   }
-  $("inGrafVentas").innerHTML = grafBarrasV(vm, v => v >= 1000 ? "$" + num(v / 1000, 1) + "k" : "$" + num(v), "#2ecc71");
+  $("inGrafVentas").innerHTML = grafBarrasV(vm, v => v >= 1000 ? "$" + num(v / 1000, 1) + "k" : "$" + num(v), "#1aa35c");
   $("btnAvisos").classList.toggle("oculto", !("Notification" in window) || Notification.permission === "granted");
   avisarSistema(al);
 }
