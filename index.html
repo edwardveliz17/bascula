@@ -320,6 +320,57 @@
   .sugLote { padding: 12px 14px; border-radius: 16px; background: rgba(255,255,255,.85); box-shadow: inset 5px 0 0 var(--c), 0 2px 8px rgba(16,60,36,.08); margin-top: 8px; }
 
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+  /* ===== Programa de vacunación ===== */
+  .seg { display: flex; gap: 4px; background: #e9efeb; border-radius: 14px; padding: 4px; margin-top: 6px; }
+  .seg button { flex: 1; border: 0; background: transparent; padding: 9px 4px; border-radius: 10px; font-weight: 700; font-size: 13px; color: var(--suave); }
+  .seg button.on { background: #fff; color: var(--texto); box-shadow: 0 2px 8px rgba(16,60,36,.12); }
+  .vacVacio { text-align: center; padding: 22px 16px; }
+  .vacTop { display: flex; gap: 16px; align-items: center; }
+  .vacAnillo { --p: 0; --c: #0f8a52; width: 96px; height: 96px; flex: none; border-radius: 50%; display: grid; place-content: center; text-align: center;
+    background: radial-gradient(closest-side, #fff 76%, transparent 77% 100%), conic-gradient(var(--c) calc(var(--p) * 1%), #e5ece8 0); }
+  .vacAnillo b { font-size: 24px; color: var(--c); line-height: 1; } .vacAnillo span { font-size: 11px; color: var(--suave); }
+  .vacFila { display: flex; align-items: center; gap: 8px; font-size: 14px; margin: 3px 0; color: var(--suave); } .vacFila b { color: var(--texto); font-size: 16px; }
+  .pto { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .vacProg { border-left: 6px solid var(--c) !important; cursor: pointer; }
+  .vacIco { width: 44px; height: 44px; flex: none; border-radius: 14px; display: grid; place-items: center; font-size: 22px; background: color-mix(in srgb, var(--c) 14%, #fff); }
+  .vacNom { display: block; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vacBarra { height: 8px !important; margin-top: 10px !important; } .vacBarra div { background: var(--c) !important; box-shadow: none !important; }
+  .vacDia { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 6px; }
+  .vacFecha { width: 54px; flex: none; text-align: center; background: #eef4f0; border-radius: 14px; padding: 8px 2px; }
+  .vacFecha b { display: block; font-size: 20px; } .vacFecha span { font-size: 10px; color: var(--suave); text-transform: uppercase; }
+  .vacFecha.hoy { background: #fff1d6; } .vacFecha.venc { background: #fde3e1; color: #a0281d; }
+  /* ===== Mi finca ===== */
+  .fHero { position: relative; overflow: hidden; display: flex; gap: 14px; align-items: center; padding: 20px 16px; border-radius: 26px; color: #fff; background: var(--grad); box-shadow: var(--sombra-alta); margin-bottom: 12px; }
+  .fHero::after { content: ""; position: absolute; width: 180px; height: 180px; right: -60px; bottom: -90px; border-radius: 50%; background: rgba(255,255,255,.14); }
+  .fHero > * { position: relative; z-index: 1; }
+  .fHero h2 { margin: 0; color: #fff; font-size: 23px; line-height: 1.15; }
+  .fSub { opacity: .92; font-size: 14px; margin-top: 3px; }
+  .fTag { background: rgba(255,255,255,.2); border: 1px solid rgba(255,255,255,.35); border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; }
+  .fEd { position: absolute; top: 10px; right: 10px; margin: 0 !important; width: auto !important; background: rgba(255,255,255,.22) !important; color: #fff !important; border: 1px solid rgba(255,255,255,.4) !important; box-shadow: none !important; }
+  .fLogo { width: 78px; height: 78px; flex: none; border-radius: 24px; background: rgba(255,255,255,.95); display: grid; place-items: center; font-size: 40px; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+  .fLogo img { width: 100%; height: 100%; object-fit: cover; }
+  .fLogo.peq { width: 64px; height: 64px; font-size: 32px; background: #eef4f0; box-shadow: none; }
+  .fMapa { padding: 0 !important; overflow: hidden; }
+  .fMapa iframe { display: block; width: 100%; height: 190px; border: 0; background: #e5ece8; }
+  .fAcc { display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); gap: 10px; margin: 4px 0 12px; }
+  .fAcc a { display: flex; flex-direction: column; align-items: center; gap: 4px; background: #fff; border-radius: 18px; padding: 12px 4px; text-decoration: none; color: var(--texto); font-weight: 700; font-size: 13px; box-shadow: var(--sombra); }
+  .fAcc a span { font-size: 24px; }
+  .fRedes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .fRed { display: inline-flex; align-items: center; gap: 6px; background: #fff; border-radius: 999px; padding: 8px 14px; text-decoration: none; color: var(--texto); font-weight: 700; font-size: 14px; box-shadow: var(--sombra); }
+  .fRow { display: flex; gap: 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--linea); }
+  .fRow:last-child { border-bottom: 0; }
+  .fIco { width: 36px; height: 36px; flex: none; border-radius: 12px; background: #eef4f0; display: grid; place-items: center; font-size: 18px; }
+  .fVal { font-weight: 700; color: var(--texto); word-break: break-word; } .fVal a { color: #0f6e43; }
+  .fChips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .fChips button { border: 1px solid var(--linea); background: #fff; border-radius: 999px; padding: 7px 12px; font-size: 13px; font-weight: 700; color: var(--suave); }
+  .fChips button.on { background: #0f8a52; border-color: #0f8a52; color: #fff; }
+  #hFinca { cursor: pointer; }
+  .hdr-acc { flex-wrap: wrap; gap: 6px; }
+  .hdr-acc button { white-space: nowrap; padding: 7px 12px; }
+  .fHero { padding-top: 26px; }
+  .fHero h2 { padding-right: 58px; word-break: break-word; }
+  .fEd { padding: 6px 10px !important; font-size: 13px !important; }
 </style>
 </head>
 <body>
@@ -367,7 +418,7 @@
   </div>
   <div id="bannerDemo" class="oculto" style="margin-top:10px;background:rgba(255,214,102,.95);color:#4a3500;font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;text-align:center">MODO DEMO · los datos se guardan solo en este teléfono</div>
   <div id="bannerPin" class="oculto" style="margin-top:10px;background:rgba(255,255,255,.95);color:#0b6b45;font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;text-align:center">🔑 Entraste con PIN · todo se guarda en el teléfono y sube solo al volver la señal</div>
-  <div class="hdr-acc"><button id="btnUsuarios" class="oculto">👥 Usuarios</button><button id="btnReportes">📊 Excel</button><button id="btnSalir">Salir</button></div>
+  <div class="hdr-acc"><button id="btnFinca">🏡 Finca</button><button id="btnUsuarios" class="oculto">👥 Usuarios</button><button id="btnReportes">📊 Excel</button><button id="btnSalir">Salir</button></div>
 </header>
 <main>
 
@@ -522,6 +573,12 @@
   <section class="vista" id="v-detalle">
     <button class="btn gris peq" id="btnVolver">← Volver</button>
     <div id="detalle"></div>
+  </section>
+
+  <!-- ---------- MI FINCA ---------- -->
+  <section class="vista" id="v-finca">
+    <button class="btn gris peq" id="btnVolverFinca">← Volver</button>
+    <div id="finca"></div>
   </section>
 
   <!-- ---------- LOTES ---------- -->
@@ -867,6 +924,7 @@
     <div class="fila"><h2>Sanidad</h2><button class="btn verde peq" id="btnNuevaSanidad">+ Registro</button></div>
     <div class="stats" id="resumenSanidad"></div>
     <div id="perdidaSanidad"></div>
+    <div id="vacSanidad"></div>
     <div id="dosisSanidad"></div>
     <h3>Próximas aplicaciones</h3>
     <div id="proxSanidad"></div>
@@ -1125,7 +1183,7 @@ const animales = new Map();
 const lotes = new Map();
 const potreros = new Map();
 let repro = [];
-let sanidad = [];
+let sanidad = [], programas = [], fincaInfo = {};
 let ventas = [];
 let movimientos = [];
 let desuscribir = [];
@@ -1139,7 +1197,7 @@ let desuscribir = [];
 const SINC = ["animales", "lotes", "potreros", "reproduccion", "sanidad", "ventas", "movimientos", "reglas_trama", "usuarios"];
 const mapRepro = new Map(), mapSanidad = new Map(), mapVentas = new Map(), mapMovs = new Map(), mapReglas = new Map(), mapUsuarios = new Map();
 const tienda = c => ({ animales, lotes, potreros, reproduccion: mapRepro, sanidad: mapSanidad, ventas: mapVentas, movimientos: mapMovs, reglas_trama: mapReglas, usuarios: mapUsuarios })[c];
-function regenerar() { repro = [...mapRepro.values()]; sanidad = [...mapSanidad.values()]; ventas = [...mapVentas.values()]; movimientos = [...mapMovs.values()]; }
+function regenerar() { repro = [...mapRepro.values()]; const sv = [...mapSanidad.values()]; sanidad = sv.filter(r => !r.clase); programas = sv.filter(r => r.clase === "programa"); fincaInfo = sv.find(r => r.clase === "finca") || {}; ventas = [...mapVentas.values()]; movimientos = [...mapMovs.values()]; }
 function aplicar(col, id, data) { const m = tienda(col); if (!data || data.borrado) m.delete(id); else m.set(id, { id, ...data }); }
 let refrescoPend = false;
 function pedirRefresco() {
@@ -1524,6 +1582,7 @@ function refrescar() {
   if (v === "v-bascula") renderCatalogo();
   if (v === "v-inicio") renderInicio();
   if (v === "v-usuarios") renderUsuarios();
+  if (v === "v-finca") renderFinca();
   aplicarRol();
 }
 
@@ -1556,6 +1615,7 @@ function ir(v) {
   if (v === "bascula") prepararBascula();
   if (v === "inicio") renderInicio();
   if (v === "usuarios") renderUsuarios();
+  if (v === "finca") renderFinca();
   window.scrollTo(0, 0);
 }
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => ir(b.dataset.v));
@@ -2601,6 +2661,7 @@ async function renderDetalle(id, recargar) {
       <div class="sub">Crías registradas: ${crias.length ? crias.map(c => esc(c.arete)).join(", ") : "ninguna"}</div></div>
       ${eventos.length ? "<table><tr><th>Fecha</th><th>Evento</th><th>Detalle</th></tr>" + eventos.map(e => `<tr><td>${fecha(e.fechaMs)}</td><td>${esc(TIPOS[e.tipo] || e.tipo)}</td><td>${esc(detalleEvento(e))}</td></tr>`).join("") + "</table>" : '<div class="vacio">Sin eventos reproductivos.</div>'}
     ` : ""}
+    ${bloqueVacAnimal(a)}
     <div class="fila"><h3>Sanidad</h3><button class="btn verde peq" id="btnSanAnimal">+ Registro</button></div>
     ${tablaSanidad(sanidad.filter(r => (r.animales || []).includes(a.id)).sort((x, y) => y.fechaMs - x.fechaMs), false)}
     ${enHospital(a) ? '<button class="btn" id="btnClinicoEste">🩺 Cuadro clínico y tratamiento</button>' : ""}
@@ -2696,6 +2757,8 @@ $("v-lotes").onclick = e => {
   if (t.dataset.verlote) { ir("animales"); $("filtroLote").value = t.dataset.verlote; $("filtroEstado").value = "activo"; renderAnimales(); }
 };
 $("btnNuevoLote").onclick = () => formLote(null);
+$("btnFinca").onclick = () => ir("finca");
+$("hFinca").onclick = () => ir("finca");
 $("btnNuevoPotrero").onclick = () => formPotrero(null);
 
 function formLote(id) {
@@ -3001,7 +3064,7 @@ function proximaCumplida(r) {
   return (indiceProd.get(String(r.producto || "").toLowerCase()) || []).some(o => o.id !== r.id && o.fechaMs > r.fechaMs && (o.animales || []).some(x => mios.has(x)));
 }
 
-function destinoSan(r) { return r.aplicaA === "lote" ? "Lote " + nombreLote(r.loteId) + ` (${(r.animales || []).length})` : (r.aretes || []).join(", ") || "—"; }
+function destinoSan(r) { if (r.aplicaA === "programa" && (r.aretes || []).length > 4) return r.aretes.slice(0, 3).join(", ") + ` y ${r.aretes.length - 3} más`; return r.aplicaA === "lote" ? "Lote " + nombreLote(r.loteId) + ` (${(r.animales || []).length})` : (r.aretes || []).join(", ") || "—"; }
 
 function tablaSanidad(lista, conDestino) {
   if (!lista.length) return '<div class="vacio">Sin registros.</div>';
@@ -3014,6 +3077,7 @@ function tablaSanidad(lista, conDestino) {
 
 function renderSanidad() {
   const ahora = Date.now();
+  renderVacunacion();
   const pendientes = sanidad.filter(r => r.proximaMs && !sinVivos(r) && !proximaCumplida(r)).sort((a, b) => a.proximaMs - b.proximaMs);
   const vencidas = pendientes.filter(r => r.proximaMs < ahora).length;
   const semana = pendientes.filter(r => r.proximaMs >= ahora && r.proximaMs - ahora <= 7 * DIA).length;
@@ -4134,7 +4198,7 @@ function bajarArchivo(blob, nombre) {
 
 function prepararNuevaVenta() {
   if (!$("nvFecha").value) $("nvFecha").value = hoyISO();
-  try { if (!$("nvFinca").value) $("nvFinca").value = localStorage.getItem("finca_nombre") || ""; } catch (_) {}
+  try { if (!$("nvFinca").value) $("nvFinca").value = nombreFinca(); } catch (_) {}
   $("nvLoteSel").innerHTML = '<option value="">Elige un lote</option>' + opcionesLote("", false).replace('<option value="">Crea un lote primero</option>', "");
   nvPintar(); nvInfo();
 }
@@ -5567,7 +5631,7 @@ const inactivo = u => u?.activo === false || ["false", "no", "inactivo", "desact
 const PERMISOS = {
   ventas: ["master", "administrador"], anularVenta: ["master"], muerte: ["master", "administrador"],
   borrar: ["master", "administrador"], reportes: ["master", "administrador"], importar: ["master", "administrador"],
-  pesoManual: ["master"], usuarios: ["master"], respaldo: ["master"], catalogoAprobar: ["master"]
+  pesoManual: ["master"], usuarios: ["master"], finca: ["master", "administrador"], programas: ["master", "administrador"], respaldo: ["master"], catalogoAprobar: ["master"]
 };
 function miRol() {
   if (DEMO || esMaster()) return "master";
@@ -5749,6 +5813,521 @@ function grafBarrasV(items, fmt, color) {
   }).join("")}</svg>`;
 }
 
+// ======================================================================
+//  PROGRAMA DE VACUNACIÓN
+//  Cada programa se guarda en la colección "sanidad" con clase "programa"
+//  (no hace falta tocar las reglas de Firebase). Cada aplicación es un
+//  registro de sanidad normal con "programaId", así cuenta en costos,
+//  retiro, historial del animal y Excel.
+// ======================================================================
+const UNIDAD_PROG = { dias: "días", meses: "meses" };
+const PLANTILLAS_VAC = [
+  { nombre: "Fiebre aftosa", tipo: "vacuna", enfermedad: "Fiebre aftosa", modo: "cada", cada: 6, unidad: "meses", aplicaA: "todos", sexo: "", edadMin: null, edadMax: null, refuerzoDias: null, dosis: "2 ml", via: "SC", ico: "🛡️" },
+  { nombre: "Rabia paralítica", tipo: "vacuna", enfermedad: "Rabia", modo: "cada", cada: 12, unidad: "meses", aplicaA: "todos", sexo: "", edadMin: 3, edadMax: null, refuerzoDias: null, dosis: "2 ml", via: "SC", ico: "🦇" },
+  { nombre: "Brucelosis (becerras)", tipo: "vacuna", enfermedad: "Brucelosis", modo: "unica", cada: null, unidad: "meses", aplicaA: "todos", sexo: "Hembra", edadMin: 3, edadMax: 8, refuerzoDias: null, dosis: "2 ml", via: "SC", ico: "♀️" },
+  { nombre: "Clostridiales (carbón sintomático)", tipo: "vacuna", enfermedad: "Carbón sintomático / edema maligno", modo: "cada", cada: 12, unidad: "meses", aplicaA: "todos", sexo: "", edadMin: 3, edadMax: null, refuerzoDias: 21, dosis: "5 ml", via: "SC", ico: "🧫" },
+  { nombre: "Leptospirosis", tipo: "vacuna", enfermedad: "Leptospirosis", modo: "cada", cada: 6, unidad: "meses", aplicaA: "todos", sexo: "Hembra", edadMin: 6, edadMax: null, refuerzoDias: 30, dosis: "5 ml", via: "SC", ico: "💧" },
+  { nombre: "Desparasitación", tipo: "desparasitacion", enfermedad: "Parásitos internos y externos", modo: "cada", cada: 90, unidad: "dias", aplicaA: "todos", sexo: "", edadMin: null, edadMax: null, refuerzoDias: null, dosis: "1 ml / 50 kg", via: "SC", ico: "🪱" },
+  { nombre: "Vitaminas ADE", tipo: "vitamina", enfermedad: "Refuerzo vitamínico", modo: "cada", cada: 90, unidad: "dias", aplicaA: "todos", sexo: "", edadMin: null, edadMax: null, refuerzoDias: null, dosis: "5 ml", via: "IM", ico: "💪" }
+];
+const ICO_TIPO_SAN = { vacuna: "💉", desparasitacion: "🪱", vitamina: "💪", tratamiento: "💊", otro: "🧴" };
+const EST_VAC = {
+  vencida: { t: "Vencida", c: "#c0392b", chip: "mal" }, hoy: { t: "Toca hoy", c: "#d35400", chip: "mal" },
+  proxima: { t: "Próxima", c: "#d98a00", chip: "amar" }, aldia: { t: "Al día", c: "#0f8a52", chip: "ok" },
+  completo: { t: "Completo", c: "#2f7fd6", chip: "ok" }
+};
+const inicioDia = (t = Date.now()) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const sumarMeses = (t, n) => { const d = new Date(t); d.setMonth(d.getMonth() + n); return d.getTime(); };
+const sumarProg = (p, t) => p.unidad === "meses" ? sumarMeses(t, Number(p.cada) || 0) : t + (Number(p.cada) || 0) * DIA;
+const edadMeses = a => a?.fechaNacMs ? (Date.now() - a.fechaNacMs) / (30.44 * DIA) : null;
+const textoFrecuencia = p => p.modo === "unica" ? "Dosis única" + (p.refuerzoDias ? ` + refuerzo a los ${p.refuerzoDias} días` : "")
+  : `Cada ${p.cada} ${UNIDAD_PROG[p.unidad] || p.unidad}` + (p.refuerzoDias ? ` · 1ª vez con refuerzo a los ${p.refuerzoDias} días` : "");
+function textoObjetivo(p) {
+  const q = p.aplicaA === "lotes" ? ((p.lotes || []).map(nombreLote).join(", ") || "Ningún lote") : p.aplicaA === "animales" ? `${(p.animales || []).length} animal(es) elegidos` : "Todo el rebaño";
+  const s = p.sexo ? (p.sexo === "Hembra" ? " · solo hembras" : " · solo machos") : "";
+  const e = p.edadMin != null || p.edadMax != null ? ` · ${p.edadMin != null ? "desde " + p.edadMin : ""}${p.edadMin != null && p.edadMax != null ? " " : ""}${p.edadMax != null ? "hasta " + p.edadMax : ""} meses` : "";
+  return q + s + e;
+}
+// Aplicaciones de un programa a un animal (las hechas desde el programa y, de antes, las del mismo producto)
+function aplicacionesProg(p, animalId) {
+  const prod = String(p.producto || p.nombre || "").toLowerCase().trim();
+  return sanidad.filter(r => (r.animales || []).includes(animalId) && (r.programaId === p.id || (!r.programaId && prod && String(r.producto || "").toLowerCase().trim() === prod)))
+    .sort((a, b) => a.fechaMs - b.fechaMs);
+}
+// Animales que entran en el programa
+function objetivoProg(p) {
+  return [...animales.values()].filter(a => {
+    if (a.estado !== "activo") return false;
+    if (p.aplicaA === "lotes" && !(p.lotes || []).includes(a.lote)) return false;
+    if (p.aplicaA === "animales" && !(p.animales || []).includes(a.id)) return false;
+    if (p.sexo && a.sexo !== p.sexo) return false;
+    const e = edadMeses(a);
+    if (e != null && (p.edadMin != null || p.edadMax != null)) {
+      if (p.edadMin != null && e < p.edadMin && !aplicacionesProg(p, a.id).length) {
+        // todavía muy joven: entra cuando cumpla la edad (se muestra como próxima)
+        return e >= p.edadMin - 1;
+      }
+      if (p.edadMax != null && e > p.edadMax && !aplicacionesProg(p, a.id).length) return false;
+    }
+    return true;
+  });
+}
+function estadoVac(p, a) {
+  const aps = aplicacionesProg(p, a.id), ult = aps[aps.length - 1];
+  const inicio = p.inicioMs || p.creadoMs || Date.now();
+  const porEdad = p.edadMin != null && a.fechaNacMs ? sumarMeses(a.fechaNacMs, p.edadMin) : 0;
+  let prox = null;
+  if (!aps.length) prox = Math.max(inicio, porEdad);
+  else if (p.refuerzoDias && aps.length === 1) prox = ult.fechaMs + p.refuerzoDias * DIA;
+  else if (p.modo === "unica") return { est: "completo", ult, aps, prox: null, dias: null, nunca: false };
+  else prox = sumarProg(p, ult.fechaMs);
+  const dias = Math.round((inicioDia(prox) - inicioDia()) / DIA);
+  const est = dias < 0 ? "vencida" : dias === 0 ? "hoy" : dias <= 7 ? "proxima" : "aldia";
+  return { est, ult, aps, prox, dias, nunca: !aps.length, refuerzo: !!(p.refuerzoDias && aps.length === 1) };
+}
+function resumenProg(p) {
+  const lista = objetivoProg(p).map(a => ({ a, ...estadoVac(p, a) }));
+  const n = k => lista.filter(x => x.est === k).length;
+  const proximaFecha = lista.filter(x => x.prox).map(x => x.prox).sort((a, b) => a - b)[0] || null;
+  return { lista, total: lista.length, vencida: n("vencida") + n("hoy"), proxima: n("proxima"), aldia: n("aldia") + n("completo"), proximaFecha };
+}
+const programasActivos = () => programas.filter(p => p.activo !== false).sort((a, b) => a.nombre.localeCompare(b.nombre));
+
+function renderVacunacion() {
+  const ps = programas.slice().sort((a, b) => (a.activo === false) - (b.activo === false) || a.nombre.localeCompare(b.nombre));
+  const puedeEd = puede("programas");
+  let html = `<div class="fila" style="margin-top:18px"><h3 style="margin:0">💉 Programa de vacunación</h3>${puedeEd ? '<button class="btn verde peq" id="btnNuevoProg">+ Programa</button>' : ""}</div>`;
+  if (!ps.length) {
+    html += `<div class="card vacVacio"><div style="font-size:42px">🛡️</div><b>Arma tu plan sanitario</b>
+      <div class="sub" style="margin:6px 0 12px">Agrega cada vacuna o desparasitante con su frecuencia, para todo el rebaño, por lotes o para animales específicos. La app te dice a quién le toca, cuándo, y quién está atrasado.</div>
+      ${puedeEd ? '<button class="btn verde" id="btnPlantillas">⚡ Cargar plan sugerido</button><button class="btn gris" id="btnNuevoProg2">Crear uno desde cero</button>' : '<div class="sub">Pide a un administrador que cree el programa.</div>'}</div>`;
+    $("vacSanidad").innerHTML = html;
+  } else {
+    const res = ps.map(p => ({ p, r: p.activo === false ? null : resumenProg(p) }));
+    const tot = res.reduce((t, x) => x.r ? { v: t.v + x.r.vencida, pr: t.pr + x.r.proxima, ok: t.ok + x.r.aldia, n: t.n + x.r.total } : t, { v: 0, pr: 0, ok: 0, n: 0 });
+    const cob = tot.n ? Math.round(tot.ok / tot.n * 100) : 100;
+    html += `<div class="card vacTop">
+      <div class="vacAnillo" style="--p:${cob};--c:${cob >= 90 ? "#0f8a52" : cob >= 70 ? "#d98a00" : "#c0392b"}"><b>${cob}%</b><span>cobertura</span></div>
+      <div style="flex:1;min-width:0">
+        <div class="vacFila"><span class="pto" style="background:#c0392b"></span><b>${tot.v}</b> vencidas o para hoy</div>
+        <div class="vacFila"><span class="pto" style="background:#d98a00"></span><b>${tot.pr}</b> en los próximos 7 días</div>
+        <div class="vacFila"><span class="pto" style="background:#0f8a52"></span><b>${tot.ok}</b> al día</div>
+        <div class="sub" style="margin-top:4px">${programasActivos().length} programa(s) activos</div>
+      </div></div>
+      <div class="dos" style="margin-top:0"><button class="btn peq" id="btnCalVac">📅 Calendario</button>${puedeEd ? '<button class="btn gris peq" id="btnPlantillas">⚡ Plan sugerido</button>' : ""}</div>`;
+    html += res.map(({ p, r }) => {
+      const pct = r && r.total ? Math.round(r.aldia / r.total * 100) : 0;
+      const col = !r ? "#9aa8a0" : r.vencida ? "#c0392b" : r.proxima ? "#d98a00" : "#0f8a52";
+      return `<div class="card vacProg" style="--c:${col}${p.activo === false ? ";opacity:.6" : ""}" data-verprog="${p.id}">
+        <div class="fila"><div style="display:flex;gap:10px;align-items:center;min-width:0"><span class="vacIco">${p.ico || ICO_TIPO_SAN[p.tipo] || "💉"}</span>
+          <div style="min-width:0"><b class="vacNom">${esc(p.nombre)}</b><div class="sub">${esc(textoFrecuencia(p))}</div></div></div>
+          ${p.activo === false ? '<span class="chip">Pausado</span>' : r.vencida ? `<span class="chip mal">⚠ ${r.vencida}</span>` : r.proxima ? `<span class="chip amar">⏰ ${r.proxima}</span>` : '<span class="chip ok">✔ Al día</span>'}</div>
+        <div class="sub" style="margin-top:6px">🎯 ${esc(textoObjetivo(p))}${p.producto && p.producto !== p.nombre ? " · " + esc(p.producto) : ""}</div>
+        ${r ? `<div class="barra vacBarra"><div style="width:${pct}%"></div></div>
+        <div class="fila sub" style="margin-top:4px"><span>${r.aldia}/${r.total} al día</span><span>${r.proximaFecha ? "Próxima: " + fecha(r.proximaFecha) : r.total ? "Completo" : "Sin animales"}</span></div>
+        <div class="dos" style="margin-top:10px"><button class="btn verde peq" data-aplprog="${p.id}">💉 Aplicar</button><button class="btn gris peq" data-verprog="${p.id}">📋 Ver animales</button></div>` : ""}
+      </div>`;
+    }).join("");
+    $("vacSanidad").innerHTML = html;
+  }
+}
+$("vacSanidad").onclick = e => {
+  const t = e.target;
+  if (t.closest("#btnNuevoProg, #btnNuevoProg2")) return formPrograma(null);
+  if (t.closest("#btnPlantillas")) return formPlantillas();
+  if (t.closest("#btnCalVac")) return verCalendarioVac();
+  const ap = t.closest("[data-aplprog]");
+  if (ap) return formAplicarProg(ap.dataset.aplprog);
+  const vp = t.closest("[data-verprog]");
+  if (vp) return verPrograma(vp.dataset.verprog);
+};
+
+function formPlantillas() {
+  const ya = new Set(programas.map(p => String(p.nombre).toLowerCase()));
+  abrirModal(`<h2>⚡ Plan sanitario sugerido</h2>
+    <div class="sub">Marca los que quieres usar. Son referencias comunes en ganadería bovina: <b style="color:var(--texto)">ajusta dosis, frecuencia y edades con tu veterinario</b> y con el calendario oficial de vacunación de tu zona.</div>
+    <label>Empezar a contar desde</label><input id="plDesde" type="date" value="${hoyISO()}">
+    <div style="margin-top:10px">${PLANTILLAS_VAC.map((p, i) => `<label class="card chk" style="margin:0 0 8px;color:var(--texto);font-size:15px">
+      <input type="checkbox" data-pl="${i}" ${ya.has(p.nombre.toLowerCase()) ? "disabled" : i < 2 || i === 5 ? "checked" : ""}>
+      <span style="flex:1"><b>${p.ico} ${esc(p.nombre)}</b>${ya.has(p.nombre.toLowerCase()) ? ' <span class="chip ok">ya está</span>' : ""}<br><span class="sub">${esc(textoFrecuencia(p))} · ${esc(textoObjetivo(p))}</span></span></label>`).join("")}</div>
+    <button class="btn verde" id="plOk">Agregar seleccionados</button><button class="btn gris" id="plNo">Cancelar</button>`);
+  $("plNo").onclick = cerrarModal;
+  $("plOk").onclick = () => {
+    const sel = [...document.querySelectorAll("[data-pl]:checked:not(:disabled)")].map(x => PLANTILLAS_VAC[x.dataset.pl]);
+    if (!sel.length) return alert("Marca al menos uno.");
+    const desde = isoAms($("plDesde").value) || Date.now();
+    sel.forEach(p => setDoc(doc(collection(db, "sanidad")), { clase: "programa", ...p, producto: p.nombre, lotes: [], animales: [], inicioMs: desde, retiroDias: 0, costoDosis: null, activo: true, notas: "", usuario, creadoMs: Date.now() }).catch(errorGuardar));
+    cerrarModal(); alert(`✔ ${sel.length} programa(s) agregados. Revisa cada uno y ajústalo a tu finca.`);
+  };
+}
+
+function formPrograma(id) {
+  const p = id ? programas.find(x => x.id === id) : { tipo: "vacuna", modo: "cada", cada: 6, unidad: "meses", aplicaA: "todos", lotes: [], animales: [], sexo: "", activo: true };
+  if (!p) return;
+  const lsOrd = [...lotes.values()].sort((a, b) => a.nombre.localeCompare(b.nombre));
+  const elegidos = new Set(p.animales || []);
+  abrirModal(`<h2>${id ? "✏️ Editar programa" : "➕ Nuevo programa"}</h2>
+    <label>Nombre *</label><input id="pgNom" value="${esc(p.nombre || "")}" placeholder="Ej: Fiebre aftosa">
+    <div class="dos"><div><label>Tipo</label><select id="pgTipo">${["vacuna", "desparasitacion", "vitamina", "otro"].map(k => `<option value="${k}" ${p.tipo === k ? "selected" : ""}>${TIPOS_SAN[k]}</option>`).join("")}</select></div>
+      <div><label>Producto comercial</label><input id="pgProd" value="${esc(p.producto && p.producto !== p.nombre ? p.producto : "")}" placeholder="Opcional"></div></div>
+    <label>Enfermedad que previene</label><input id="pgEnf" value="${esc(p.enfermedad || "")}" placeholder="Ej: Aftosa, rabia, brucelosis...">
+    <div class="dos"><div><label>Dosis</label><input id="pgDosis" value="${esc(p.dosis || "")}" placeholder="Ej: 2 ml"></div>
+      <div><label>Vía</label><select id="pgVia">${VIAS.map(([v, t]) => `<option value="${v}" ${(p.via || "") === v ? "selected" : ""}>${t}</option>`).join("")}</select></div></div>
+
+    <h3 style="margin:18px 0 4px">⏱️ Frecuencia</h3>
+    <div class="seg" id="pgModo"><button data-m="cada" class="${p.modo !== "unica" ? "on" : ""}">Se repite</button><button data-m="unica" class="${p.modo === "unica" ? "on" : ""}">Dosis única</button></div>
+    <div id="pgCadaBox" class="dos ${p.modo === "unica" ? "oculto" : ""}"><div><label>Cada</label><input id="pgCada" type="number" inputmode="numeric" value="${p.cada ?? ""}"></div>
+      <div><label>&nbsp;</label><select id="pgUnidad"><option value="meses" ${p.unidad === "meses" ? "selected" : ""}>meses</option><option value="dias" ${p.unidad === "dias" ? "selected" : ""}>días</option></select></div></div>
+    <div class="dos"><div><label>Refuerzo (días)</label><input id="pgRef" type="number" inputmode="numeric" value="${p.refuerzoDias ?? ""}" placeholder="Opcional"></div>
+      <div><label>Empieza el</label><input id="pgInicio" type="date" value="${isoDe(p.inicioMs || Date.now())}"></div></div>
+    <div class="sub">El refuerzo es la 2ª dosis que se pone días después de la primera vez (ej: clostridiales a los 21 días).</div>
+
+    <h3 style="margin:18px 0 4px">🎯 ¿A quién se le aplica?</h3>
+    <div class="seg" id="pgA"><button data-a="todos" class="${p.aplicaA === "todos" || !p.aplicaA ? "on" : ""}">Todo el rebaño</button><button data-a="lotes" class="${p.aplicaA === "lotes" ? "on" : ""}">Por lotes</button><button data-a="animales" class="${p.aplicaA === "animales" ? "on" : ""}">Animales</button></div>
+    <div id="pgLotesBox" class="${p.aplicaA === "lotes" ? "" : "oculto"}" style="margin-top:8px">${lsOrd.map(l => `<label class="chk" style="color:var(--texto);font-size:15px;margin:6px 0"><input type="checkbox" data-pglote="${l.id}" ${(p.lotes || []).includes(l.id) ? "checked" : ""}> ${esc(l.nombre)} <span class="sub">(${[...animales.values()].filter(a => a.estado === "activo" && a.lote === l.id).length})</span></label>`).join("") || '<div class="sub">No hay lotes.</div>'}</div>
+    <div id="pgAnBox" class="${p.aplicaA === "animales" ? "" : "oculto"}" style="margin-top:8px">
+      <div class="fila"><input id="pgArete" list="dlAretes" autocomplete="off" placeholder="Arete"><button class="btn peq" id="pgMas">Agregar</button></div>
+      <div id="pgAnLista" style="margin-top:8px"></div></div>
+    <div class="dos"><div><label>Sexo</label><select id="pgSexo"><option value="">Ambos</option><option ${p.sexo === "Hembra" ? "selected" : ""}>Hembra</option><option ${p.sexo === "Macho" ? "selected" : ""}>Macho</option></select></div>
+      <div><label>Edad (meses)</label><div class="fila" style="gap:6px"><input id="pgEmin" type="number" inputmode="numeric" placeholder="desde" value="${p.edadMin ?? ""}"><input id="pgEmax" type="number" inputmode="numeric" placeholder="hasta" value="${p.edadMax ?? ""}"></div></div></div>
+
+    <div class="dos"><div><label>Días de retiro</label><input id="pgRet" type="number" inputmode="numeric" value="${p.retiroDias || ""}" placeholder="0"></div>
+      <div><label>Costo por dosis ($)</label><input id="pgCosto" type="number" inputmode="decimal" value="${p.costoDosis ?? ""}"></div></div>
+    <label>Notas</label><textarea id="pgNotas" rows="2">${esc(p.notas || "")}</textarea>
+    <div class="sub" id="pgPrev" style="margin-top:8px"></div>
+    ${id ? `<label class="chk" style="color:var(--texto);font-size:15px;margin-top:10px"><input type="checkbox" id="pgActivo" ${p.activo !== false ? "checked" : ""}> Programa activo</label>` : ""}
+    <button class="btn verde" id="pgOk">Guardar</button>
+    ${id ? '<button class="btn rojo" id="pgBorrar">Eliminar programa</button>' : ""}
+    <button class="btn gris" id="pgNo">Cancelar</button>`);
+  let modo = p.modo === "unica" ? "unica" : "cada", aplica = p.aplicaA || "todos";
+  const leer = () => ({
+    nombre: $("pgNom").value.trim(), tipo: $("pgTipo").value, producto: $("pgProd").value.trim() || $("pgNom").value.trim(), enfermedad: $("pgEnf").value.trim(),
+    dosis: $("pgDosis").value.trim(), via: $("pgVia").value, modo, cada: modo === "cada" ? Number($("pgCada").value) || null : null, unidad: $("pgUnidad").value,
+    refuerzoDias: Number($("pgRef").value) || null, inicioMs: isoAms($("pgInicio").value) || Date.now(), aplicaA: aplica,
+    lotes: [...document.querySelectorAll("[data-pglote]:checked")].map(x => x.dataset.pglote), animales: [...elegidos],
+    sexo: $("pgSexo").value, edadMin: $("pgEmin").value === "" ? null : Number($("pgEmin").value), edadMax: $("pgEmax").value === "" ? null : Number($("pgEmax").value),
+    retiroDias: Number($("pgRet").value) || 0, costoDosis: $("pgCosto").value === "" ? null : Number($("pgCosto").value), notas: $("pgNotas").value.trim()
+  });
+  const prev = () => {
+    const d = leer(), r = resumenProg({ ...p, ...d, id: p.id || "__nuevo" });
+    $("pgPrev").innerHTML = `👉 Entran <b style="color:var(--texto)">${r.total}</b> animal(es) · ${esc(textoFrecuencia(d))}${d.costoDosis ? ` · costo por ronda ≈ <b style="color:var(--texto)">$${num(r.total * d.costoDosis, 2)}</b>` : ""}`;
+  };
+  const pintarAn = () => {
+    $("pgAnLista").innerHTML = elegidos.size ? [...elegidos].map(i => animales.get(i)).filter(Boolean).map(a => `<span class="chip" style="margin:0 6px 6px 0;padding:6px 10px">${esc(a.arete)} <b data-q="${a.id}" style="cursor:pointer">✕</b></span>`).join("") : '<div class="sub">Agrega los aretes.</div>';
+    prev();
+  };
+  $("pgModo").onclick = e => { const b = e.target.closest("[data-m]"); if (!b) return; modo = b.dataset.m; $("pgModo").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); $("pgCadaBox").classList.toggle("oculto", modo === "unica"); prev(); };
+  $("pgA").onclick = e => { const b = e.target.closest("[data-a]"); if (!b) return; aplica = b.dataset.a; $("pgA").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); $("pgLotesBox").classList.toggle("oculto", aplica !== "lotes"); $("pgAnBox").classList.toggle("oculto", aplica !== "animales"); prev(); };
+  $("pgAnLista").onclick = e => { if (e.target.dataset.q) { elegidos.delete(e.target.dataset.q); pintarAn(); } };
+  $("pgMas").onclick = () => { const a = buscarArete($("pgArete").value); if (!a) return alert("Arete no registrado."); elegidos.add(a.id); $("pgArete").value = ""; pintarAn(); };
+  $("modalBody").querySelectorAll("input, select, textarea").forEach(x => { x.addEventListener("input", prev); x.addEventListener("change", prev); });
+  pintarAn();
+  $("pgNo").onclick = cerrarModal;
+  if ($("pgBorrar")) $("pgBorrar").onclick = () => { if (confirm("¿Eliminar este programa? Las aplicaciones ya registradas se quedan en el historial.")) { deleteDoc(doc(db, "sanidad", id)).catch(errorGuardar); cerrarModal(); } };
+  $("pgOk").onclick = () => {
+    const d = leer();
+    if (!d.nombre) return alert("Ponle un nombre al programa.");
+    if (d.modo === "cada" && !d.cada) return alert("Indica cada cuánto se repite.");
+    if (d.aplicaA === "lotes" && !d.lotes.length) return alert("Marca al menos un lote.");
+    if (d.aplicaA === "animales" && !d.animales.length) return alert("Agrega al menos un animal.");
+    if (d.edadMin != null && d.edadMax != null && d.edadMin > d.edadMax) return alert("La edad 'desde' no puede ser mayor que 'hasta'.");
+    d.activo = $("pgActivo") ? $("pgActivo").checked : true;
+    if (id) updateDoc(doc(db, "sanidad", id), d).catch(errorGuardar);
+    else setDoc(doc(collection(db, "sanidad")), { clase: "programa", ...d, ico: ICO_TIPO_SAN[d.tipo], usuario, creadoMs: Date.now() }).catch(errorGuardar);
+    cerrarModal();
+  };
+}
+const isoDe = ms => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
+function lineaVac(x) {
+  const e = EST_VAC[x.est];
+  const cuando = x.prox == null ? "" : x.dias < 0 ? `hace ${-x.dias} d` : x.dias === 0 ? "hoy" : `en ${x.dias} d`;
+  return `<span class="chip ${e.chip}">${x.nunca ? (x.dias <= 0 ? "Nunca aplicada" : "1ª dosis") : x.refuerzo ? "Refuerzo" : e.t}${cuando ? " · " + cuando : ""}</span>`;
+}
+
+function verPrograma(pid) {
+  const p = programas.find(x => x.id === pid); if (!p) return;
+  const r = p.activo === false ? { lista: objetivoProg(p).map(a => ({ a, ...estadoVac(p, a) })) } : resumenProg(p);
+  let filtro = "todos";
+  const orden = { vencida: 0, hoy: 0, proxima: 1, aldia: 2, completo: 3 };
+  abrirModal(`<h2>${p.ico || ICO_TIPO_SAN[p.tipo] || "💉"} ${esc(p.nombre)}</h2>
+    <div class="sub">${esc(textoFrecuencia(p))}<br>🎯 ${esc(textoObjetivo(p))}${p.enfermedad ? "<br>🦠 " + esc(p.enfermedad) : ""}${p.dosis ? "<br>💧 " + esc(p.dosis) + (p.via ? " · " + esc(p.via) : "") : ""}${p.retiroDias ? "<br>⏳ Retiro " + p.retiroDias + " días" : ""}</div>
+    <div class="seg" id="vpF" style="margin-top:12px"><button data-f="todos" class="on">Todos (${r.lista.length})</button><button data-f="pend">Pendientes (${r.lista.filter(x => x.est === "vencida" || x.est === "hoy" || x.est === "proxima").length})</button><button data-f="ok">Al día (${r.lista.filter(x => x.est === "aldia" || x.est === "completo").length})</button></div>
+    <div id="vpLista" style="margin-top:8px;max-height:42vh;overflow-y:auto"></div>
+    <button class="btn verde" id="vpApl">💉 Aplicar ahora</button>
+    ${puede("programas") ? '<button class="btn" id="vpEd">✏️ Editar programa</button>' : ""}
+    <button class="btn gris" id="vpNo">Cerrar</button>`);
+  const pintar = () => {
+    const l = r.lista.filter(x => filtro === "todos" || (filtro === "pend" ? ["vencida", "hoy", "proxima"].includes(x.est) : ["aldia", "completo"].includes(x.est)))
+      .sort((x, y) => orden[x.est] - orden[y.est] || (x.prox || 0) - (y.prox || 0));
+    $("vpLista").innerHTML = l.length ? l.map(x => `<div class="card" style="margin:0 0 6px;padding:10px 12px;border-left:5px solid ${EST_VAC[x.est].c}" data-veran="${x.a.id}">
+      <div class="fila"><b>${esc(x.a.arete)}</b>${lineaVac(x)}</div>
+      <div class="sub">${esc(nombreLote(x.a.lote))}${x.a.sexo ? " · " + esc(x.a.sexo) : ""}${edadMeses(x.a) != null ? " · " + Math.floor(edadMeses(x.a)) + " meses" : ""}</div>
+      <div class="sub">Última: ${x.ult ? fecha(x.ult.fechaMs) : "—"}${x.prox ? " · Próxima: " + fecha(x.prox) : ""}</div></div>`).join("") : '<div class="vacio">Nadie en este filtro.</div>';
+  };
+  $("vpF").onclick = e => { const b = e.target.closest("[data-f]"); if (!b) return; filtro = b.dataset.f; $("vpF").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); pintar(); };
+  $("vpLista").onclick = e => { const c = e.target.closest("[data-veran]"); if (c) { cerrarModal(); abrirDetalle(c.dataset.veran); } };
+  $("vpApl").onclick = () => formAplicarProg(pid);
+  if ($("vpEd")) $("vpEd").onclick = () => formPrograma(pid);
+  $("vpNo").onclick = cerrarModal;
+  pintar();
+}
+
+function formAplicarProg(pid, soloIds) {
+  const p = programas.find(x => x.id === pid); if (!p) return;
+  const lista = objetivoProg(p).map(a => ({ a, ...estadoVac(p, a) }));
+  // Por defecto se marcan los que les toca (vencidos, hoy y próximos 7 días)
+  const marcados = new Set(soloIds || lista.filter(x => ["vencida", "hoy", "proxima"].includes(x.est)).map(x => x.a.id));
+  const lotesEn = [...new Set(lista.map(x => x.a.lote))];
+  abrirModal(`<h2>💉 Aplicar · ${esc(p.nombre)}</h2>
+    <div class="dos"><div><label>Fecha</label><input id="apFecha" type="date" value="${hoyISO()}"></div><div><label>Dosis</label><input id="apDosis" value="${esc(p.dosis || "")}"></div></div>
+    <div class="dos"><div><label>Lote / serie del frasco</label><input id="apSerie" placeholder="Opcional"></div><div><label>Costo por dosis ($)</label><input id="apCosto" type="number" inputmode="decimal" value="${p.costoDosis ?? ""}"></div></div>
+    <div class="dos"><div><label>Mostrar del lote</label><select id="apLote"><option value="">Todos</option>${lotesEn.map(l => `<option value="${l}">${esc(nombreLote(l))}</option>`).join("")}</select></div>
+      <div><label>&nbsp;</label><button class="btn gris peq" id="apTodos" style="margin:0;width:100%">Marcar visibles</button></div></div>
+    <div class="fila" style="margin-top:8px"><span class="sub" id="apCuenta"></span><button class="btn gris peq" id="apNinguno">Desmarcar</button></div>
+    <div id="apLista" style="margin-top:6px;max-height:34vh;overflow-y:auto"></div>
+    <label>Aplicado por / notas</label><input id="apNotas" placeholder="Ej: vacunador, ciclo oficial">
+    <button class="btn verde" id="apOk">Registrar aplicación</button><button class="btn gris" id="apNo">Cancelar</button>`);
+  const cuenta = () => { const c = Number($("apCosto").value) || 0; $("apCuenta").innerHTML = `<b style="color:var(--texto)">${marcados.size}</b> marcados${c ? ` · $${num(c * marcados.size, 2)}` : ""}`; };
+  const pintar = () => {
+    const lo = $("apLote").value;
+    const l = lista.filter(x => !lo || x.a.lote === lo).sort((x, y) => (x.prox || 0) - (y.prox || 0));
+    $("apLista").innerHTML = l.length ? l.map(x => `<label class="card chk" style="margin:0 0 6px;color:var(--texto);font-size:15px">
+      <input type="checkbox" data-id="${x.a.id}" ${marcados.has(x.a.id) ? "checked" : ""}><span style="flex:1"><b>${esc(x.a.arete)}</b> ${lineaVac(x)}<br><span class="sub">${esc(nombreLote(x.a.lote))}${x.ult ? " · última " + fecha(x.ult.fechaMs) : ""}</span></span></label>`).join("") : '<div class="vacio">No hay animales en este programa.</div>';
+    cuenta();
+  };
+  $("apLista").onchange = e => { const i = e.target.dataset.id; if (i) { e.target.checked ? marcados.add(i) : marcados.delete(i); cuenta(); } };
+  $("apLote").onchange = pintar; $("apCosto").oninput = cuenta;
+  $("apTodos").onclick = () => { $("apLista").querySelectorAll("input[data-id]").forEach(x => { x.checked = true; marcados.add(x.dataset.id); }); cuenta(); };
+  $("apNinguno").onclick = () => { marcados.clear(); pintar(); };
+  $("apNo").onclick = cerrarModal;
+  $("apOk").onclick = () => {
+    if (!marcados.size) return alert("Marca al menos un animal.");
+    const ids = [...marcados].filter(i => animales.get(i)?.estado === "activo");
+    const f = $("apFecha").value === hoyISO() ? Date.now() : (isoAms($("apFecha").value) || Date.now());
+    if (f > Date.now() + DIA) return alert("La fecha no puede ser futura.");
+    const c = Number($("apCosto").value) || 0;
+    setDoc(doc(collection(db, "sanidad")), {
+      aplicaA: "programa", loteId: "", animales: ids, aretes: ids.map(i => animales.get(i).arete), tipo: p.tipo || "vacuna",
+      producto: p.producto || p.nombre, dosis: [$("apDosis").value.trim(), p.via].filter(Boolean).join(" · "), fechaMs: f, proximaMs: null,
+      retiroDias: p.retiroDias || 0, costo: c * ids.length, notas: [$("apSerie").value.trim() ? "Serie " + $("apSerie").value.trim() : "", $("apNotas").value.trim()].filter(Boolean).join(" · "),
+      programaId: p.id, programaNombre: p.nombre, usuario, creadoMs: Date.now()
+    }).catch(errorGuardar);
+    if (c && c !== p.costoDosis && puede("programas")) updateDoc(doc(db, "sanidad", p.id), { costoDosis: c }).catch(errorGuardar);
+    cerrarModal(); alert(`✔ ${p.nombre} registrado a ${ids.length} animal(es).`);
+  };
+  pintar();
+}
+
+function verCalendarioVac() {
+  const hoy = inicioDia(), hasta = hoy + 60 * DIA, dias = new Map();
+  programasActivos().forEach(p => resumenProg(p).lista.forEach(x => {
+    if (!x.prox || x.prox > hasta) return;
+    const k = x.prox < hoy ? hoy - 1 : inicioDia(x.prox);
+    const m = dias.get(k) || dias.set(k, new Map()).get(k);
+    (m.get(p.id) || m.set(p.id, { p, ids: [] }).get(p.id)).ids.push(x.a.id);
+  }));
+  const ks = [...dias.keys()].sort((a, b) => a - b);
+  abrirModal(`<h2>📅 Calendario sanitario · 60 días</h2>
+    <div id="calLista">${ks.length ? ks.map(k => `<div class="vacDia"><div class="vacFecha ${k < hoy ? "venc" : k === hoy ? "hoy" : ""}">${k < hoy ? "<b>⚠</b><span>Atrasadas</span>" : `<b>${new Date(k).getDate()}</b><span>${new Date(k).toLocaleDateString("es", { month: "short", weekday: "short" })}</span>`}</div>
+      <div style="flex:1;min-width:0">${[...dias.get(k).values()].map(({ p, ids }) => `<div class="card" style="margin:0 0 6px;padding:10px 12px;cursor:pointer" data-calapl="${p.id}|${ids.join(",")}">
+        <div class="fila"><b>${p.ico || ICO_TIPO_SAN[p.tipo] || "💉"} ${esc(p.nombre)}</b><span class="chip ${k < hoy ? "mal" : k === hoy ? "amar" : ""}">${ids.length} anim.</span></div>
+        <div class="sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${ids.slice(0, 8).map(i => esc(animales.get(i)?.arete)).join(", ")}${ids.length > 8 ? "…" : ""}</div></div>`).join("")}</div></div>`).join("")
+      : '<div class="vacio">Nada programado en los próximos 60 días. 🎉</div>'}</div>
+    <div class="sub" style="margin-top:6px">Toca una tarjeta para registrar esa aplicación.</div>
+    <button class="btn gris" id="calNo">Cerrar</button>`);
+  $("calNo").onclick = cerrarModal;
+  $("calLista").onclick = e => { const c = e.target.closest("[data-calapl]"); if (!c) return; const [pid, ids] = c.dataset.calapl.split("|"); formAplicarProg(pid, ids.split(",")); };
+}
+
+// Estado de los programas para un animal (ficha)
+function bloqueVacAnimal(a) {
+  if (a.estado !== "activo") return "";
+  const ps = programasActivos().filter(p => objetivoProg(p).some(x => x.id === a.id));
+  if (!ps.length) return "";
+  return `<div class="fila"><h3>🛡️ Plan sanitario</h3></div><div class="card" style="padding:10px 12px">${ps.map(p => { const x = estadoVac(p, a);
+    return `<div class="fila" style="padding:6px 0;border-bottom:1px solid var(--linea)"><span style="min-width:0"><b>${p.ico || ICO_TIPO_SAN[p.tipo] || "💉"} ${esc(p.nombre)}</b><br><span class="sub">${x.ult ? "Última " + fecha(x.ult.fechaMs) : "Sin aplicar"}${x.prox ? " · próxima " + fecha(x.prox) : ""}</span></span>
+      <span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">${lineaVac({ ...x })}${["vencida", "hoy", "proxima"].includes(x.est) ? `<button class="btn verde peq" style="margin:0;padding:6px 10px" data-aplvac="${p.id}|${a.id}">Aplicar</button>` : ""}</span></div>`; }).join("")}</div>`;
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-aplvac]"); if (!b) return; const [pid, aid] = b.dataset.aplvac.split("|"); formAplicarProg(pid, [aid]); });
+
+// ======================================================================
+//  MI FINCA: datos generales, ubicación, contacto y redes
+//  Se guarda en la colección "sanidad", documento "finca" (clase "finca").
+// ======================================================================
+const TIPOS_EXPLOT = ["Cría", "Levante", "Ceba", "Doble propósito", "Lechería", "Ciclo completo", "Genética / reproductores"];
+const REDES = [
+  ["instagram", "Instagram", "📸", u => "https://instagram.com/" + u],
+  ["facebook", "Facebook", "📘", u => "https://facebook.com/" + u],
+  ["tiktok", "TikTok", "🎵", u => "https://tiktok.com/@" + u],
+  ["youtube", "YouTube", "▶️", u => "https://youtube.com/@" + u],
+  ["x", "X / Twitter", "✖️", u => "https://x.com/" + u]
+];
+const urlRed = (v, f) => { v = String(v || "").trim(); if (!v) return ""; if (/^https?:\/\//i.test(v)) return v; if (/^[\w.-]+\.[a-z]{2,}(\/|$)/i.test(v)) return "https://" + v; return f(v.replace(/^@/, "")); };
+const urlWeb = v => { v = String(v || "").trim(); return !v ? "" : /^https?:\/\//i.test(v) ? v : "https://" + v; };
+const soloDigitos = v => String(v || "").replace(/[^\d+]/g, "");
+const nombreFinca = () => fincaInfo.nombre || (() => { try { return localStorage.getItem("finca_nombre") || ""; } catch (_) { return ""; } })();
+
+function renderFinca() {
+  const f = fincaInfo, act = [...animales.values()].filter(a => a.estado === "activo");
+  const pots = [...potreros.values()], pastos = pots.filter(p => p.tipo !== "corral");
+  const haPot = pastos.reduce((t, p) => t + (p.hectareas || 0), 0);
+  const ha = f.extension || haPot || null, haPasto = f.areaPastos || haPot || ha;
+  const kgVivo = act.reduce((t, a) => t + (a.pesoActual || 0), 0);
+  const ua = kgVivo / UA, carga = haPasto ? ua / haPasto : null;
+  const cap = f.capacidad || null, ocup = cap ? act.length / cap * 100 : null;
+  const lat = Number(f.lat), lng = Number(f.lng), hayGps = f.lat !== "" && f.lat != null && f.lng != null && f.lng !== "" && isFinite(lat) && isFinite(lng);
+  const fila = (ico, t, v, href) => v ? `<div class="fRow"><span class="fIco">${ico}</span><div style="min-width:0;flex:1"><span class="sub">${t}</span><div class="fVal">${href ? `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(v)}</a>` : esc(v)}</div></div></div>` : "";
+  const puedeEd = puede("finca");
+  const redes = REDES.filter(([k]) => f[k]).map(([k, n, i, fn]) => `<a class="fRed" href="${esc(urlRed(f[k], fn))}" target="_blank" rel="noopener"><span>${i}</span>${esc(n)}</a>`).join("");
+  const vacio = !f.nombre && !f.ubicacion && !f.rif;
+  $("finca").innerHTML = `
+    <div class="fHero">
+      <div class="fLogo">${f.logo ? `<img src="${f.logo}" alt="">` : "🏡"}</div>
+      <div style="min-width:0;flex:1"><h2>${esc(nombreFinca() || "Mi finca")}</h2>
+        <div class="fSub">${esc([f.municipio, f.estado, f.pais].filter(Boolean).join(", ") || "Ubicación sin cargar")}</div>
+        <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">${(f.explotacion || []).map(t => `<span class="fTag">${esc(t)}</span>`).join("")}${f.rif ? `<span class="fTag">RIF ${esc(f.rif)}</span>` : ""}</div></div>
+      ${puedeEd ? '<button class="btn peq fEd" id="btnEdFinca">✏️</button>' : ""}
+    </div>
+    ${vacio ? `<div class="card" style="text-align:center"><b>Carga la información de tu finca</b><div class="sub" style="margin:6px 0 10px">Nombre, RIF, ubicación GPS, extensión, capacidad, contacto y redes sociales. Aparecerá en los tickets y reportes.</div>${puedeEd ? '<button class="btn verde" id="btnEdFinca2">✏️ Completar ahora</button>' : ""}</div>` : ""}
+    <div class="stats">
+      <div><b>${act.length}</b><span>Animales</span></div>
+      <div><b>${ha ? num(ha, ha < 100 ? 1 : 0) : "—"}</b><span>Hectáreas</span></div>
+      <div><b>${pastos.length}</b><span>Potreros</span></div>
+      <div><b>${carga == null ? "—" : num(carga, 2)}</b><span>UA / ha</span></div>
+    </div>
+    ${cap ? `<div class="card"><div class="fila"><b>🐄 Capacidad de la finca</b><span class="chip ${ocup > 100 ? "mal" : ocup > 85 ? "amar" : "ok"}">${Math.round(ocup)}%</span></div>
+      <div class="barra" style="height:12px;margin-top:10px"><div style="width:${Math.min(100, ocup)}%;background:${ocup > 100 ? "#c0392b" : ocup > 85 ? "#d98a00" : "var(--grad)"}"></div></div>
+      <div class="fila sub" style="margin-top:6px"><span>${act.length} de ${num(cap)} cabezas</span><span>${ocup > 100 ? "⚠ " + (act.length - cap) + " por encima" : (cap - act.length) + " cupos libres"}</span></div>
+      <div class="sub" style="margin-top:4px">${num(ua, 1)} UA (450 kg) en pie${haPasto ? ` sobre ${num(haPasto, 1)} ha de pasto` : ""}</div></div>` : ""}
+    ${hayGps || f.ubicacion ? `<div class="card fMapa">
+      ${hayGps ? `<iframe loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=${lng - 0.02},${lat - 0.012},${lng + 0.02},${lat + 0.012}&layer=mapnik&marker=${lat},${lng}" title="Mapa"></iframe>` : ""}
+      <div style="padding:12px 14px">
+        <b>📍 Ubicación</b>
+        ${f.ubicacion ? `<div class="sub" style="margin-top:4px">${esc(f.ubicacion)}</div>` : ""}
+        ${hayGps ? `<div class="sub" style="margin-top:4px">GPS: <b style="color:var(--texto)">${lat.toFixed(6)}, ${lng.toFixed(6)}</b>${f.altitud ? " · " + num(f.altitud) + " msnm" : ""}</div>
+        <div class="dos" style="margin-top:10px"><a class="btn peq" style="margin:0;text-align:center;text-decoration:none" href="https://www.google.com/maps/search/?api=1&query=${lat},${lng}" target="_blank" rel="noopener">🗺️ Abrir en Maps</a>
+          <a class="btn gris peq" style="margin:0;text-align:center;text-decoration:none" href="https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}" target="_blank" rel="noopener">🚙 Cómo llegar</a></div>` : ""}
+      </div></div>` : ""}
+    ${f.telefono || f.whatsapp || f.correo || f.web ? `<div class="fAcc">
+      ${f.telefono ? `<a href="tel:${esc(soloDigitos(f.telefono))}"><span>📞</span>Llamar</a>` : ""}
+      ${f.whatsapp ? `<a href="https://wa.me/${esc(soloDigitos(f.whatsapp).replace(/^\+/, ""))}" target="_blank" rel="noopener"><span>💬</span>WhatsApp</a>` : ""}
+      ${f.correo ? `<a href="mailto:${esc(f.correo)}"><span>✉️</span>Correo</a>` : ""}
+      ${f.web ? `<a href="${esc(urlWeb(f.web))}" target="_blank" rel="noopener"><span>🌐</span>Web</a>` : ""}
+    </div>` : ""}
+    ${redes ? `<h3>Redes sociales</h3><div class="fRedes">${redes}</div>` : ""}
+    ${(t => t ? `<h3>Datos legales</h3><div class="card">${t}</div>` : "")(fila("🧾", "RIF", f.rif) + fila("👤", "Propietario", f.propietario) + fila("🪪", "Cédula / RIF del propietario", f.cedula) + fila("🔥", "Hierro registrado", f.hierro) + fila("📄", "Registro sanitario / INSAI", f.registroSanitario) + fila("🏛️", "Otros registros (SUNAGRO, catastro…)", f.otrosRegistros))}
+    ${(t => t ? `<h3>La finca</h3><div class="card">${t}</div>` : "")(fila("📐", "Extensión total", f.extension ? num(f.extension, 1) + " ha" : "") + fila("🌱", "Área de pastos", f.areaPastos ? num(f.areaPastos, 1) + " ha" : "") + fila("🐄", "Capacidad", f.capacidad ? num(f.capacidad) + " cabezas" : "") + fila("🧬", "Razas", f.razas) + fila("🧭", "Sistema", f.sistema) + fila("💧", "Fuentes de agua", f.agua) + fila("🌦️", "Clima / lluvia", f.clima) + fila("⛰️", "Altitud", f.altitud ? num(f.altitud) + " msnm" : "") + fila("🛣️", "Acceso / vía", f.acceso))}
+    ${(t => t ? `<h3>Personal</h3><div class="card">${t}</div>` : "")(fila("🧑‍🌾", "Encargado", [f.encargado, f.telEncargado].filter(Boolean).join(" · "), f.telEncargado ? "tel:" + soloDigitos(f.telEncargado) : "") + fila("🩺", "Veterinario", [f.veterinario, f.telVeterinario].filter(Boolean).join(" · "), f.telVeterinario ? "tel:" + soloDigitos(f.telVeterinario) : "") + fila("✉️", "Correo", f.correo, f.correo ? "mailto:" + f.correo : "") + fila("🌐", "Página web", f.web, urlWeb(f.web)))}
+    ${f.notas ? `<h3>Notas</h3><div class="card" style="white-space:pre-wrap">${esc(f.notas)}</div>` : ""}
+    ${!vacio ? '<button class="btn gris" id="btnCompFinca">📤 Compartir ficha de la finca</button>' : ""}
+    ${f.actualizadoPor ? `<div class="sub" style="text-align:center;margin:8px 0 20px">Actualizado por ${esc(f.actualizadoPor)}${f.editadoMs ? " · " + fecha(f.editadoMs) : ""}</div>` : ""}`;
+}
+$("v-finca").onclick = e => {
+  if (e.target.closest("#btnEdFinca, #btnEdFinca2")) formFinca();
+  if (e.target.closest("#btnCompFinca")) compartirFinca();
+  if (e.target.closest("#btnVolverFinca")) ir("inicio");
+};
+function compartirFinca() {
+  const f = fincaInfo, act = [...animales.values()].filter(a => a.estado === "activo").length;
+  const t = [`🏡 ${nombreFinca()}`, f.rif && "RIF: " + f.rif, [f.municipio, f.estado, f.pais].filter(Boolean).join(", "), f.ubicacion,
+    f.lat && f.lng && `📍 https://www.google.com/maps/search/?api=1&query=${f.lat},${f.lng}`, f.extension && `📐 ${f.extension} ha`, `🐄 ${act} animales`,
+    (f.explotacion || []).length && "Explotación: " + f.explotacion.join(", "), f.telefono && "📞 " + f.telefono, f.whatsapp && "💬 " + f.whatsapp, f.correo && "✉️ " + f.correo, f.web && "🌐 " + f.web,
+    ...REDES.filter(([k]) => f[k]).map(([k, n, , fn]) => `${n}: ${urlRed(f[k], fn)}`)].filter(Boolean).join("\n");
+  if (navigator.share) navigator.share({ title: nombreFinca(), text: t }).catch(() => {});
+  else navigator.clipboard?.writeText(t).then(() => alert("Ficha copiada. Pégala donde quieras."), () => alert(t));
+}
+
+function formFinca() {
+  if (!exigir("finca")) return;
+  const f = fincaInfo;
+  let logo = f.logo || "";
+  const inp = (id, label, v, extra = "") => `<div><label>${label}</label><input id="${id}" value="${esc(v ?? "")}" ${extra}></div>`;
+  abrirModal(`<h2>🏡 Datos de la finca</h2>
+    <div class="fila" style="gap:12px;justify-content:flex-start"><div class="fLogo peq" id="fiLogoPrev">${logo ? `<img src="${logo}" alt="">` : "🏡"}</div>
+      <div><label class="btn gris peq" style="margin:0;display:inline-block">📷 Logo / foto<input id="fiLogo" type="file" accept="image/*" class="oculto"></label>
+      <button class="btn gris peq ${logo ? "" : "oculto"}" id="fiLogoQ" style="margin:6px 0 0">Quitar</button></div></div>
+    <label>Nombre de la finca *</label><input id="fiNom" value="${esc(nombreFinca())}" placeholder="Ej: Hacienda Maisanta">
+    <div class="dos">${inp("fiRif", "RIF", f.rif, 'placeholder="J-12345678-9"')}${inp("fiProp", "Propietario", f.propietario)}</div>
+    <div class="dos">${inp("fiCed", "Cédula / RIF propietario", f.cedula)}${inp("fiHierro", "Hierro registrado", f.hierro, 'placeholder="N° o descripción"')}</div>
+    <div class="dos">${inp("fiInsai", "Registro sanitario / INSAI", f.registroSanitario)}${inp("fiOtros", "Otros registros", f.otrosRegistros, 'placeholder="SUNAGRO, catastro…"')}</div>
+
+    <h3 style="margin:18px 0 4px">📍 Ubicación</h3>
+    <div class="dos">${inp("fiEst", "Estado", f.estado)}${inp("fiMun", "Municipio", f.municipio)}</div>
+    <div class="dos">${inp("fiPais", "País", f.pais || "Venezuela")}${inp("fiAcceso", "Acceso / vía", f.acceso, 'placeholder="Ej: km 12 vía…"')}</div>
+    <label>Dirección / referencia</label><textarea id="fiUbic" rows="2" placeholder="Sector, parroquia, puntos de referencia">${esc(f.ubicacion || "")}</textarea>
+    <div class="dos">${inp("fiLat", "Latitud", f.lat, 'inputmode="decimal" placeholder="8.123456"')}${inp("fiLng", "Longitud", f.lng, 'inputmode="decimal" placeholder="-69.123456"')}</div>
+    <button class="btn" id="fiGps">📡 Usar mi ubicación actual (GPS)</button>
+    <div class="sub" id="fiGpsTxt">Párate en la finca y toca el botón. También puedes pegar las coordenadas de Google Maps.</div>
+
+    <h3 style="margin:18px 0 4px">📐 Extensión y capacidad</h3>
+    <div class="dos">${inp("fiExt", "Extensión total (ha)", f.extension, 'type="number" inputmode="decimal"')}${inp("fiPastos", "Área de pastos (ha)", f.areaPastos, 'type="number" inputmode="decimal"')}</div>
+    <div class="dos">${inp("fiCap", "Capacidad (cabezas)", f.capacidad, 'type="number" inputmode="numeric"')}${inp("fiAlt", "Altitud (msnm)", f.altitud, 'type="number" inputmode="numeric"')}</div>
+    <label>Tipo de explotación</label>
+    <div class="fChips" id="fiExpl">${TIPOS_EXPLOT.map(t => `<button type="button" class="${(f.explotacion || []).includes(t) ? "on" : ""}">${t}</button>`).join("")}</div>
+    <div class="dos">${inp("fiRazas", "Razas", f.razas, 'placeholder="Brahman, Carora…"')}${inp("fiSist", "Sistema", f.sistema, 'placeholder="Extensivo, semi-intensivo…"')}</div>
+    <div class="dos">${inp("fiAgua", "Fuentes de agua", f.agua, 'placeholder="Río, pozo, lagunas…"')}${inp("fiClima", "Clima / lluvia", f.clima, 'placeholder="Ej: 1.400 mm/año"')}</div>
+
+    <h3 style="margin:18px 0 4px">📞 Contacto</h3>
+    <div class="dos">${inp("fiTel", "Teléfono", f.telefono, 'type="tel"')}${inp("fiWa", "WhatsApp", f.whatsapp, 'type="tel" placeholder="+58 414…"')}</div>
+    <div class="dos">${inp("fiCorreo", "Correo", f.correo, 'type="email"')}${inp("fiWeb", "Página web", f.web, 'placeholder="www.mifinca.com"')}</div>
+    <div class="dos">${inp("fiEnc", "Encargado", f.encargado)}${inp("fiTelEnc", "Tel. encargado", f.telEncargado, 'type="tel"')}</div>
+    <div class="dos">${inp("fiVet", "Veterinario", f.veterinario)}${inp("fiTelVet", "Tel. veterinario", f.telVeterinario, 'type="tel"')}</div>
+
+    <h3 style="margin:18px 0 4px">📱 Redes sociales</h3>
+    ${REDES.map(([k, n, i]) => `<label>${i} ${n}</label><input id="fiR_${k}" value="${esc(f[k] || "")}" placeholder="@usuario o enlace">`).join("")}
+    <label>Notas</label><textarea id="fiNotas" rows="3">${esc(f.notas || "")}</textarea>
+    <button class="btn verde" id="fiOk">Guardar</button><button class="btn gris" id="fiNo">Cancelar</button>`);
+  $("fiExpl").onclick = e => { const b = e.target.closest("button"); if (b) b.classList.toggle("on"); };
+  $("fiNo").onclick = cerrarModal;
+  $("fiLogoQ").onclick = () => { logo = ""; $("fiLogoPrev").innerHTML = "🏡"; $("fiLogoQ").classList.add("oculto"); };
+  $("fiLogo").onchange = e => {
+    const file = e.target.files[0]; if (!file) return;
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const T = 256, c = document.createElement("canvas"), s = Math.min(img.width, img.height);
+      c.width = c.height = T;
+      c.getContext("2d").drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, T, T);
+      logo = c.toDataURL("image/jpeg", 0.8); URL.revokeObjectURL(url);
+      $("fiLogoPrev").innerHTML = `<img src="${logo}" alt="">`; $("fiLogoQ").classList.remove("oculto");
+    };
+    img.onerror = () => alert("No se pudo leer esa imagen.");
+    img.src = url;
+  };
+  $("fiGps").onclick = () => {
+    if (!navigator.geolocation) return alert("Este teléfono no permite leer el GPS desde la app.");
+    $("fiGpsTxt").textContent = "Buscando señal GPS…";
+    navigator.geolocation.getCurrentPosition(p => {
+      $("fiLat").value = p.coords.latitude.toFixed(6); $("fiLng").value = p.coords.longitude.toFixed(6);
+      if (p.coords.altitude != null && !$("fiAlt").value) $("fiAlt").value = Math.round(p.coords.altitude);
+      $("fiGpsTxt").textContent = `✔ Ubicación tomada (precisión ±${Math.round(p.coords.accuracy)} m).`;
+    }, err => { $("fiGpsTxt").textContent = "No se pudo leer el GPS: " + (err.code === 1 ? "permiso negado. Actívalo en los ajustes del navegador." : "sin señal, inténtalo al aire libre."); },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  };
+  // Acepta "8.12, -69.3" pegado en la latitud
+  $("fiLat").onchange = () => { const m = $("fiLat").value.match(/(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)/); if (m) { $("fiLat").value = m[1]; $("fiLng").value = m[2]; } };
+  $("fiOk").onclick = () => {
+    const v = id => $(id).value.trim(), n = id => $(id).value === "" ? null : Number($(id).value);
+    const nombre = v("fiNom");
+    if (!nombre) return alert("Escribe el nombre de la finca.");
+    const lat = v("fiLat") === "" ? "" : Number(v("fiLat").replace(",", ".")), lng = v("fiLng") === "" ? "" : Number(v("fiLng").replace(",", "."));
+    if ((lat !== "" && (!isFinite(lat) || Math.abs(lat) > 90)) || (lng !== "" && (!isFinite(lng) || Math.abs(lng) > 180))) return alert("Las coordenadas no son válidas.");
+    if (v("fiCorreo") && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v("fiCorreo"))) return alert("El correo no es válido.");
+    const d = {
+      clase: "finca", nombre, rif: v("fiRif").toUpperCase(), propietario: v("fiProp"), cedula: v("fiCed"), hierro: v("fiHierro"), registroSanitario: v("fiInsai"), otrosRegistros: v("fiOtros"),
+      estado: v("fiEst"), municipio: v("fiMun"), pais: v("fiPais"), acceso: v("fiAcceso"), ubicacion: $("fiUbic").value.trim(), lat, lng,
+      extension: n("fiExt"), areaPastos: n("fiPastos"), capacidad: n("fiCap"), altitud: n("fiAlt"),
+      explotacion: [...$("fiExpl").querySelectorAll("button.on")].map(b => b.textContent), razas: v("fiRazas"), sistema: v("fiSist"), agua: v("fiAgua"), clima: v("fiClima"),
+      telefono: v("fiTel"), whatsapp: v("fiWa"), correo: v("fiCorreo"), web: v("fiWeb"), encargado: v("fiEnc"), telEncargado: v("fiTelEnc"), veterinario: v("fiVet"), telVeterinario: v("fiTelVet"),
+      ...Object.fromEntries(REDES.map(([k]) => [k, v("fiR_" + k)])), notas: $("fiNotas").value.trim(), logo, actualizadoPor: usuario, editadoMs: Date.now()
+    };
+    setDoc(doc(db, "sanidad", "finca"), d).catch(errorGuardar);
+    try { localStorage.setItem("finca_nombre", nombre); } catch (_) {}
+    cerrarModal();
+  };
+}
+
+
 function calcularAlertas() {
   const ahora = Date.now(), act = [...animales.values()].filter(a => a.estado === "activo"), A = [];
   const add = (nivel, icono, texto, vista, clave) => A.push({ nivel, icono, texto, vista, clave });
@@ -5756,6 +6335,12 @@ function calcularAlertas() {
   const venc = pend.filter(r => r.proximaMs < ahora), prox = pend.filter(r => r.proximaMs >= ahora && r.proximaMs - ahora <= 7 * DIA);
   if (venc.length) add("alta", "💉", `${venc.length} aplicación(es) de sanidad VENCIDA(S): ${[...new Set(venc.map(r => r.producto))].slice(0, 3).join(", ")}`, "sanidad", "san_venc");
   if (prox.length) add("media", "💉", `${prox.length} aplicación(es) de sanidad en los próximos 7 días`, "sanidad", "san_prox");
+  {
+    let vv = 0, vp = 0; const nv = new Set();
+    programasActivos().forEach(p => { const r = resumenProg(p); vv += r.vencida; vp += r.proxima; if (r.vencida) nv.add(p.nombre); });
+    if (vv) add("alta", "🛡️", `Plan sanitario: ${vv} aplicación(es) vencidas o para hoy (${[...nv].slice(0, 3).join(", ")})`, "sanidad", "vac_venc");
+    if (vp) add("media", "🛡️", `Plan sanitario: ${vp} aplicación(es) en los próximos 7 días`, "sanidad", "vac_prox");
+  }
   const porDar = dosisPorDar(), dAtr = porDar.filter(x => x.d.est === "atrasada"), dYa = porDar.filter(x => x.d.est === "pendiente" && x.d.t - ahora <= 2 * HORA);
   if (dAtr.length) add("alta", "💊", `${dAtr.length} dosis atrasada(s): ${dAtr.slice(0, 3).map(x => `${x.r.producto} a ${(x.r.aretes || []).join(", ")}`).join("; ")}`, "sanidad", "dosis_atr");
   if (dYa.length) add("media", "⏰", `${dYa.length} dosis en las próximas 2 horas: ${dYa.slice(0, 3).map(x => `${x.r.producto} ${horaCorta(x.d.t)}`).join(", ")}`, "sanidad", "dosis_ya");
@@ -5906,8 +6491,7 @@ function renderHeroe() {
   const act = [...animales.values()].filter(a => a.estado === "activo");
   const conPeso = act.filter(a => a.pesoActual > 0);
   const prom = l => l.length ? l.reduce((t, v) => t + v, 0) / l.length : null;
-  let finca = ""; try { finca = localStorage.getItem("finca_nombre") || ""; } catch (_) {}
-  $("hFinca").textContent = "🏡 " + (finca || "Mi finca");
+  $("hFinca").textContent = "🏡 " + (nombreFinca() || "Mi finca");
   const nLotes = [...lotes.values()].filter(l => !l.tipo).length;
   $("hLotes").textContent = nLotes + (nLotes === 1 ? " lote" : " lotes");
   $("hAnimales").textContent = num(act.length);
