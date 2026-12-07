@@ -412,9 +412,33 @@
   .apGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
   .apC { background: #fff; border-radius: 14px; padding: 8px; text-align: center; box-shadow: var(--sombra); border-top: 5px solid var(--c); }
   .apC b { display: block; font-size: 14px; } .apC small { display: block; color: var(--suave); font-size: 11px; } .apC span { display: block; font-size: 12px; font-weight: 700; color: var(--c); margin-top: 2px; }
+
+  /* ===== Fotos, avisos y reporte ===== */
+  .fotoA { width: 74px; height: 74px; border-radius: 16px; border: 2px dashed #b9cfc2; display: grid; place-items: center; align-content: center; gap: 2px; cursor: pointer; color: var(--suave); margin-bottom: 8px; overflow: hidden; background: #f4f8f5; }
+  .fotoA span { font-size: 24px; line-height: 1; } .fotoA small { font-size: 9px; }
+  .fotoA.conFoto { width: 100%; height: 200px; border: 0; padding: 0; }
+  .fotoA img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #reporte:empty { display: none; }
+  body.conReporte > *:not(#reporte) { display: none !important; }
+  #reporte { background: #fff; color: #111; padding: 18px; max-width: 820px; margin: 0 auto; font-size: 13px; }
+  #reporte h1 { font-size: 22px; margin: 0; } #reporte h2 { font-size: 16px; margin: 18px 0 6px; border-bottom: 2px solid #0f8a52; padding-bottom: 3px; }
+  #reporte table { width: 100%; border-collapse: collapse; } #reporte td, #reporte th { border-bottom: 1px solid #ddd; padding: 4px 6px; text-align: left; }
+  .rpCab { display: flex; gap: 14px; align-items: center; border-bottom: 3px solid #0f8a52; padding-bottom: 10px; }
+  .rpLogo { width: 64px; height: 64px; object-fit: cover; border-radius: 12px; display: grid; place-items: center; font-size: 34px; background: #f1f6f3; flex: none; }
+  .rpKpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+  .rpKpis div { background: #f1f6f3; border-radius: 10px; padding: 8px; text-align: center; } .rpKpis b { display: block; font-size: 20px; }
+  .rpCols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .rpPie { margin-top: 20px; color: #777; font-size: 11px; text-align: center; }
+  @media print {
+    body > *:not(#reporte) { display: none !important; }
+    .noImp { display: none !important; }
+    #reporte { padding: 0; max-width: none; }
+    #reporte h2, #reporte tr { break-inside: avoid; }
+  }
 </style>
 </head>
 <body>
+<div id="reporte"></div>
 
 <!-- ================= BIENVENIDA ================= -->
 <div id="splash">
@@ -2623,6 +2647,7 @@ function formAnimal(id) {
       <div><label>Origen</label><select id="fOrigen"><option value="">—</option><option ${a.origen === "Nacido" ? "selected" : ""}>Nacido</option><option ${a.origen === "Comprado" ? "selected" : ""}>Comprado</option></select></div>
       <div><label>Costo de compra ($)</label><input id="fCosto" type="number" inputmode="decimal" value="${a.costoCompra ?? ""}"></div>
     </div>
+    <label>Chip RFID / EID (opcional)</label><input id="fRfid" inputmode="numeric" placeholder="Pasa el lector o escribe el número" value="${esc(a.rfid || "")}">
     <label>Estado</label>
     <select id="fEstado">
       <option value="activo" ${a.estado === "activo" ? "selected" : ""}>Activo</option>
@@ -2643,7 +2668,8 @@ function formAnimal(id) {
       arete, nombre: $("fNombre").value.trim(), sexo: $("fSexo").value, raza: $("fRaza").value.trim(),
       fechaNacMs: isoAms($("fNac").value), lote: $("fLote").value, madre: $("fMadre").value.trim(),
       padre: $("fPadre").value.trim(), estado: $("fEstado").value, notas: $("fNotas").value.trim(),
-      origen: $("fOrigen").value, costoCompra: $("fCosto").value ? Number($("fCosto").value) : null
+      origen: $("fOrigen").value, costoCompra: $("fCosto").value ? Number($("fCosto").value) : null,
+      rfid: $("fRfid").value.replace(/\s+/g, "")
     };
     if (id) updateDoc(doc(db, "animales", id), datos).catch(errorGuardar);
     else crearAnimal(datos);
@@ -2694,7 +2720,9 @@ async function renderDetalle(id, recargar) {
 
   $("detalle").innerHTML = `
     <div class="card" style="margin-top:10px">
+      <div id="fotoAnimal" class="fotoA"><span>📷</span><small>Agregar foto</small></div>
       <div class="fila"><h2 style="margin:0">${esc(a.arete)} ${a.nombre ? "· " + esc(a.nombre) : ""}</h2><button class="btn peq" id="btnEditar">Editar</button></div>
+      ${a.rfid ? `<div class="sub" style="margin-top:2px">📡 Chip: ${esc(a.rfid)}</div>` : ""}
       <div class="sub" style="margin-top:6px">${esc(a.sexo || "—")} · ${esc(a.raza || "Raza —")} · ${edad != null ? edad + " meses" : "Edad —"} · <span class="chip ${a.estado === "activo" ? "ok" : "mal"}">${esc(a.estado)}</span></div>
       ${a.estado === "activo" ? `<div class="sub">Lote: ${esc(nombreLote(a.lote))} · Potrero: ${esc(nombrePotrero(lotes.get(a.lote)?.potrero))}</div>` : `<div class="sub">Ya no cuenta en ningún lote · estaba en: ${esc(nombreLote(a.lote))}</div>`}
       ${a.estado === "activo" && lotes.get(a.lote)?.tipo === "hospital" ? `<div style="margin-top:6px"><span class="chip mal">🏥 En hospital${a.hospital?.desdeMs ? " desde " + fecha(a.hospital.desdeMs) : ""}${a.hospital?.motivo ? " · " + esc(a.hospital.motivo) : ""}</span></div>` : ""}
@@ -2745,6 +2773,7 @@ async function renderDetalle(id, recargar) {
     $("btnBitacora").disabled = false;
   };
   $("btnSanAnimal").onclick = () => formSanidad(a.arete);
+  pintarFoto(a.id);
   if ($("btnMuerte")) $("btnMuerte").onclick = () => formMuerte(id);
   if ($("btnEvAnimal")) $("btnEvAnimal").onclick = () => formEvento(a.arete);
 }
@@ -6289,12 +6318,14 @@ function renderFichaFinca() {
     ${(t => t ? `<h3>La finca</h3><div class="card">${t}</div>` : "")(fila("📐", "Extensión total", f.extension ? num(f.extension, 1) + " ha" : "") + fila("🌱", "Área de pastos", f.areaPastos ? num(f.areaPastos, 1) + " ha" : "") + fila("🐄", "Capacidad", f.capacidad ? num(f.capacidad) + " cabezas" : "") + fila("🧬", "Razas", f.razas) + fila("🧭", "Sistema", f.sistema) + fila("💧", "Fuentes de agua", f.agua) + fila("🌦️", "Clima / lluvia", f.clima) + fila("⛰️", "Altitud", f.altitud ? num(f.altitud) + " msnm" : "") + fila("🛣️", "Acceso / vía", f.acceso))}
     ${(t => t ? `<h3>Personal</h3><div class="card">${t}</div>` : "")(fila("🧑‍🌾", "Encargado", [f.encargado, f.telEncargado].filter(Boolean).join(" · "), f.telEncargado ? "tel:" + soloDigitos(f.telEncargado) : "") + fila("🩺", "Veterinario", [f.veterinario, f.telVeterinario].filter(Boolean).join(" · "), f.telVeterinario ? "tel:" + soloDigitos(f.telVeterinario) : "") + fila("✉️", "Correo", f.correo, f.correo ? "mailto:" + f.correo : "") + fila("🌐", "Página web", f.web, urlWeb(f.web)))}
     ${f.notas ? `<h3>Notas</h3><div class="card" style="white-space:pre-wrap">${esc(f.notas)}</div>` : ""}
+    <button class="btn verde" id="btnReporte">📄 Reporte del mes (PDF)</button>
     ${!vacio ? '<button class="btn gris" id="btnCompFinca">📤 Compartir ficha de la finca</button>' : ""}
     ${f.actualizadoPor ? `<div class="sub" style="text-align:center;margin:8px 0 20px">Actualizado por ${esc(f.actualizadoPor)}${f.editadoMs ? " · " + fecha(f.editadoMs) : ""}</div>` : ""}`;
 }
 $("v-finca").onclick = e => {
   if (e.target.closest("#btnEdFinca, #btnEdFinca2")) formFinca();
   if (e.target.closest("#btnCompFinca")) compartirFinca();
+  if (e.target.closest("#btnReporte")) generarReporte();
   if (e.target.closest("#btnVolverFinca")) ir("inicio");
 };
 function compartirFinca() {
@@ -6983,6 +7014,203 @@ function formApartos(pid) {
   pintar();
 }
 
+// ======================================================================
+//  FOTOS DE LOS ANIMALES (colección "fotos", un documento por animal)
+//  Se descargan solo al abrir la ficha, para no llenar el teléfono.
+// ======================================================================
+const cacheFotos = new Map();
+async function cargarFoto(id) {
+  if (cacheFotos.has(id)) return cacheFotos.get(id);
+  try {
+    const s = await getDocs(query(collection(db, "fotos"), where("animalId", "==", id)));
+    let f = null; s.forEach(d => { const x = d.data(); if (!x.borrado && x.foto) f = x.foto; });
+    cacheFotos.set(id, f); return f;
+  } catch (e) { if (sinPermiso(e)) reglasPend.add("fotos"); return null; }
+}
+function pintarFoto(id) {
+  const box = $("fotoAnimal"); if (!box) return;
+  cargarFoto(id).then(f => {
+    if (!$("fotoAnimal") || detalleId !== id) return;
+    $("fotoAnimal").innerHTML = f ? `<img src="${f}" alt="">` : `<span>📷</span><small>Agregar foto</small>`;
+    $("fotoAnimal").classList.toggle("conFoto", !!f);
+  });
+}
+function reducirImagen(file, T = 520, q = 0.72) {
+  return new Promise((ok, mal) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, T / Math.max(img.width, img.height)), c = document.createElement("canvas");
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      ok(c.toDataURL("image/jpeg", q));
+    };
+    img.onerror = () => mal(new Error("imagen"));
+    img.src = url;
+  });
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("#fotoAnimal"); if (!b || !detalleId) return;
+  const id = detalleId, tiene = b.classList.contains("conFoto");
+  if (tiene) {
+    const f = cacheFotos.get(id);
+    abrirModal(`<img src="${f}" style="width:100%;border-radius:18px">
+      <button class="btn verde" id="foCambiar">📷 Cambiar foto</button>${puede("borrar") ? '<button class="btn rojo" id="foQuitar">Quitar foto</button>' : ""}<button class="btn gris" id="foNo">Cerrar</button>`);
+    $("foNo").onclick = cerrarModal;
+    $("foCambiar").onclick = () => { cerrarModal(); elegirFoto(id); };
+    if ($("foQuitar")) $("foQuitar").onclick = () => { if (!confirm("¿Quitar la foto?")) return; setDoc(doc(db, "fotos", id), { animalId: id, foto: "", borrado: true, usuario, fechaMs: Date.now() }).catch(errNueva("fotos")); cacheFotos.set(id, null); cerrarModal(); pintarFoto(id); };
+  } else elegirFoto(id);
+});
+function elegirFoto(id) {
+  const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.capture = "environment";
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    try {
+      const data = await reducirImagen(f);
+      const a = animales.get(id);
+      setDoc(doc(db, "fotos", id), { animalId: id, arete: a?.arete || "", foto: data, usuario, fechaMs: Date.now() }).catch(errNueva("fotos"));
+      cacheFotos.set(id, data); pintarFoto(id);
+    } catch (_) { alert("No se pudo leer esa imagen."); }
+  };
+  inp.click();
+}
+
+// ======================================================================
+//  LECTOR RFID (bastón o lector Bluetooth/USB que "escribe" el número)
+//  Cuando el número llega rápido seguido de Enter, la app busca el animal sola.
+// ======================================================================
+const rfid = { buf: "", t: 0 };
+const buscarPorChip = code => {
+  const c = String(code).trim().toLowerCase().replace(/\s+/g, "");
+  if (!c) return null;
+  for (const a of animales.values()) if (a.rfid && String(a.rfid).toLowerCase().replace(/\s+/g, "") === c) return a;
+  return buscarArete(c) || [...animales.values()].find(a => a.estado === "activo" && c.length >= 8 && String(a.arete).length >= 4 && c.endsWith(String(a.arete).toLowerCase()));
+};
+document.addEventListener("keydown", e => {
+  const enCampo = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "") && document.activeElement.id !== "arete";
+  if (enCampo || $("modal").classList.contains("abierto")) { rfid.buf = ""; return; }
+  const ahora = Date.now();
+  if (ahora - rfid.t > 120) rfid.buf = "";
+  rfid.t = ahora;
+  if (e.key === "Enter") {
+    const code = rfid.buf; rfid.buf = "";
+    if (code.length >= 6 && /^[0-9A-Za-z]+$/.test(code)) { e.preventDefault(); lecturaRFID(code); }
+    return;
+  }
+  if (e.key.length === 1) rfid.buf += e.key;
+});
+function lecturaRFID(code) {
+  const a = buscarPorChip(code);
+  const v = document.querySelector(".vista.activa")?.id;
+  if (a) {
+    if (v === "v-pesar") { $("arete").value = a.arete; $("arete").dispatchEvent(new Event("input", { bubbles: true })); $("arete").dispatchEvent(new Event("change", { bubbles: true })); mostrarInfoAnimal(); }
+    else abrirDetalle(a.id);
+    try { navigator.vibrate?.(60); } catch (_) {}
+    return;
+  }
+  if (confirm(`Chip ${code} no está registrado.\n\n¿Asignarlo a un animal?`)) {
+    const ar = prompt("Arete del animal al que pertenece este chip:");
+    const x = ar && buscarArete(ar);
+    if (!x) return ar && alert("Ese arete no existe. Regístralo primero.");
+    updateDoc(doc(db, "animales", x.id), { rfid: code }).catch(errorGuardar);
+    alert(`✔ Chip asignado a ${x.arete}. La próxima vez que lo leas, la app lo abre sola.`);
+  }
+}
+
+// ======================================================================
+//  AVISOS EN EL TELÉFONO
+//  · Con la app abierta o en segundo plano: avisa a la hora exacta.
+//  · Con la app cerrada: el teléfono la despierta de vez en cuando (Chrome Android,
+//    app instalada) y muestra lo que esté vencido. No es inmediato.
+// ======================================================================
+const AVISOS_CACHE = "avisos-v1";
+function proximosAvisos() {
+  const L = [], ahora = Date.now(), hasta = ahora + 3 * DIA;
+  const manana = t => { const d = new Date(t); d.setHours(7, 0, 0, 0); return d.getTime(); };
+  dosisPorDar().forEach(x => { if (x.d.t <= hasta) L.push({ k: `dosis_${x.r.id}_${x.d.t}`, t: x.d.t, titulo: "💊 Toca dar una dosis", cuerpo: `${x.r.producto} a ${(x.r.aretes || []).slice(0, 4).join(", ")}${x.r.dosis ? " · " + x.r.dosis : ""}` }); });
+  programasActivos().forEach(p => {
+    const r = resumenProg(p);
+    const venc = r.lista.filter(x => x.est === "vencida" || x.est === "hoy");
+    if (venc.length) L.push({ k: `vac_${p.id}_${isoDe(ahora)}`, t: Math.max(manana(ahora), ahora - 1), titulo: `🛡️ ${p.nombre}: ${venc.length} animal(es)`, cuerpo: "Vencida o toca hoy. Abre Sanidad para aplicarla." });
+    const prox = r.lista.filter(x => x.est === "proxima" && x.prox <= hasta);
+    prox.forEach(x => L.push({ k: `vac_${p.id}_${isoDe(x.prox)}`, t: manana(x.prox), titulo: `🛡️ ${p.nombre}`, cuerpo: `Toca hoy a ${prox.filter(y => isoDe(y.prox) === isoDe(x.prox)).length} animal(es).` }));
+  });
+  [...animales.values()].filter(a => a.estado === "activo" && a.sexo === "Hembra").forEach(h => { const r = estadoRepro(h.id); if (r.partoEst && r.partoEst - ahora <= 3 * DIA && r.partoEst - ahora > -2 * DIA) L.push({ k: `parto_${h.id}_${isoDe(r.partoEst)}`, t: manana(r.partoEst) - DIA, titulo: "🍼 Parto cerca", cuerpo: `${h.arete}: parto estimado ${fecha(r.partoEst)}` }); });
+  const uniq = new Map(); L.forEach(x => uniq.set(x.k, x));
+  return [...uniq.values()].sort((a, b) => a.t - b.t);
+}
+async function leerMostrados() { try { const c = await caches.open(AVISOS_CACHE), r = await c.match("./avisos-mostrados.json"); return r ? await r.json() : {}; } catch (_) { return {}; } }
+async function guardarJSON(nombre, data) { try { const c = await caches.open(AVISOS_CACHE); await c.put("./" + nombre, new Response(JSON.stringify(data), { headers: { "Content-Type": "application/json" } })); } catch (_) {} }
+async function revisarAvisos() {
+  if (!("Notification" in window) || Notification.permission !== "granted" || !usuario) return;
+  const lista = proximosAvisos();
+  await guardarJSON("avisos.json", { app: nombreFinca() || "Báscula Ganadera", lista, guardado: Date.now() });   // para el service worker
+  const vistos = await leerMostrados(), ahora = Date.now();
+  let cambio = false;
+  for (const a of lista) {
+    if (a.t > ahora || a.t < ahora - 12 * HORA || vistos[a.k]) continue;
+    try { const reg = await navigator.serviceWorker?.ready; if (reg) await reg.showNotification(a.titulo, { body: a.cuerpo, tag: a.k, icon: "icono-192.png", badge: "icono-192.png", data: { url: "./" } }); else new Notification(a.titulo, { body: a.cuerpo, tag: a.k, icon: "icono-192.png" }); } catch (_) {}
+    vistos[a.k] = ahora; cambio = true;
+  }
+  if (cambio) { for (const k in vistos) if (ahora - vistos[k] > 10 * DIA) delete vistos[k]; await guardarJSON("avisos-mostrados.json", vistos); }
+}
+async function activarAvisos() {
+  if (!("Notification" in window)) return alert("Este navegador no permite avisos. Usa Google Chrome e instala la app en la pantalla de inicio.");
+  const r = await Notification.requestPermission();
+  if (r !== "granted") return alert("No diste permiso. Puedes activarlo luego en los ajustes del sitio en Chrome → Notificaciones.");
+  try { const reg = await navigator.serviceWorker.ready; if (reg.periodicSync) await reg.periodicSync.register("avisos", { minInterval: 4 * HORA }); } catch (_) {}
+  try { localStorage.setItem("avisos_on", "1"); } catch (_) {}
+  await revisarAvisos();
+  try { (await navigator.serviceWorker.ready).showNotification("🔔 Avisos activados", { body: "Te avisaremos de dosis, vacunas y partos.", icon: "icono-192.png", tag: "avisos_ok" }); } catch (_) {}
+  renderInicio();
+}
+setInterval(revisarAvisos, 60000);
+setTimeout(revisarAvisos, 8000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") revisarAvisos(); });
+const bannerAvisos = () => ("Notification" in window) && Notification.permission === "default" && !DEMO
+  ? `<div class="card acc" style="padding:12px;margin-bottom:10px"><span class="ico" style="--c:#fff1d6">🔔</span><div style="flex:1"><b>Activa los avisos</b><div class="sub">Dosis, vacunas y partos te llegan como notificación.</div></div><button class="btn verde peq" style="flex:none" id="btnAvisos">Activar</button></div>` : "";
+document.addEventListener("click", e => { if (e.target.closest("#btnAvisos")) activarAvisos(); });
+
+// ======================================================================
+//  REPORTE MENSUAL (se imprime o se guarda como PDF para mandarlo por WhatsApp)
+// ======================================================================
+async function generarReporte() {
+  const h = new Date(), elegido = prompt("¿De qué mes? (escribe el número de mes, por ejemplo 11 para noviembre)", String(h.getMonth() + 1));
+  if (elegido == null) return;
+  const m = Math.min(12, Math.max(1, Number(elegido) || h.getMonth() + 1)) - 1, y = m > h.getMonth() ? h.getFullYear() - 1 : h.getFullYear();
+  const d0 = new Date(y, m, 1).getTime(), d1 = new Date(y, m + 1, 1).getTime(), en = t => t >= d0 && t < d1;
+  const nomMes = new Date(d0).toLocaleDateString("es", { month: "long", year: "numeric" });
+  const act = [...animales.values()].filter(a => a.estado === "activo"), f = fincaInfo;
+  const conPeso = act.filter(a => a.pesoActual), pesoProm = promL(conPeso.map(a => a.pesoActual)), gdpProm = promL(act.map(gdpDe).filter(Boolean));
+  const vMes = ventas.filter(v => en(v.fechaMs)), muertes = [...animales.values()].filter(a => a.estado === "muerto" && en(a.fechaBajaMs));
+  const nac = [...animales.values()].filter(a => a.fechaNacMs && en(a.fechaNacMs)).length;
+  const sanMes = sanidad.filter(r => en(r.fechaMs)), lluviaMes = lluvias.filter(r => en(r.fechaMs)).reduce((t, r) => t + (r.mm || 0), 0);
+  const kgM = await kgGanados(d0, d1), ir_ = indicadoresRepro();
+  const fin = puede("finanzas") ? movimientosFin(d0, d1) : null;
+  const ing = fin ? fin.filter(x => x.tipo === "ingreso").reduce((t, x) => t + x.monto, 0) : 0, egr = fin ? fin.filter(x => x.tipo === "gasto").reduce((t, x) => t + x.monto, 0) : 0;
+  const vac = programasActivos().map(p => ({ p, r: resumenProg(p) }));
+  const fila = (t, v) => `<tr><td>${t}</td><td style="text-align:right"><b>${v}</b></td></tr>`;
+  const porLote = [...lotes.values()].map(l => { const an = act.filter(a => a.lote === l.id); return { l, n: an.length, p: promL(an.map(a => a.pesoActual).filter(Boolean)), g: promL(an.map(gdpDe).filter(Boolean)) }; }).filter(x => x.n);
+  $("reporte").innerHTML = `
+    <div class="rpCab">${f.logo ? `<img class="rpLogo" src="${f.logo}">` : '<div class="rpLogo">🏡</div>'}<div><h1>${esc(nombreFinca() || "Mi finca")}</h1>
+      <div>${esc([f.rif && "RIF " + f.rif, [f.municipio, f.estado].filter(Boolean).join(", ")].filter(Boolean).join(" · "))}</div>
+      <h2>Reporte de ${esc(nomMes)}</h2></div></div>
+    <div class="rpKpis"><div><b>${act.length}</b>animales</div><div><b>${pesoProm ? num(pesoProm) + " kg" : "—"}</b>peso prom.</div><div><b>${gdpProm ? num(gdpProm, 2) : "—"}</b>kg/día GDP</div><div><b>${kgM.error ? "—" : num(kgM.total)}</b>kg ganados</div></div>
+    <div class="rpCols">
+      <div><h3>🐄 Inventario por lote</h3><table>${porLote.map(x => `<tr><td>${esc(x.l.nombre)}</td><td style="text-align:right">${x.n} · ${x.p ? num(x.p) + " kg" : "—"}${x.g ? " · " + num(x.g, 2) : ""}</td></tr>`).join("")}</table>
+        <h3>📋 Movimiento del mes</h3><table>${fila("Nacimientos", nac)}${fila("Ventas", vMes.reduce((t, v) => t + (v.animales || []).length, 0) + " animales")}${fila("Kilos vendidos", num(vMes.reduce((t, v) => t + (v.pesoTotal || 0), 0)))}${fila("Muertes", muertes.length)}${fila("Lluvia", num(lluviaMes) + " mm")}</table></div>
+      <div>${fin ? `<h3>💰 Finanzas</h3><table>${fila("Ingresos", dinero(ing))}${fila("Egresos", dinero(egr))}${fila("Ganancia", (ing - egr < 0 ? "−" : "") + dinero(Math.abs(ing - egr)))}${kgM.total > 0 ? fila("Costo por kg", dinero(fin.filter(x => x.tipo === "gasto" && x.categoria !== "Compra de animales").reduce((t, x) => t + x.monto, 0) / kgM.total)) : ""}${f.precioKg ? fila("Valor del rebaño", dinero(act.reduce((t, a) => t + (a.pesoActual || 0), 0) * f.precioKg)) : ""}</table>` : ""}
+        <h3>🧬 Reproducción</h3><table>${fila("Hembras en edad", ir_.n)}${fila("Preñez", ir_.pctPrenez == null ? "—" : Math.round(ir_.pctPrenez) + "%")}${fila("Intervalo entre partos", ir_.iep ? (ir_.iep / 30.44).toFixed(1).replace(".", ",") + " meses" : "—")}${fila("Vacas para revisar", ir_.problema.length)}</table>
+        <h3>💉 Sanidad</h3><table>${fila("Aplicaciones del mes", sanMes.length)}${fila("Costo sanidad", dinero(sanMes.reduce((t, r) => t + (r.costo || 0), 0)))}${vac.map(x => fila(esc(x.p.nombre), `${x.r.aldia}/${x.r.total} al día`)).join("")}</table></div>
+    </div>
+    <div class="rpPie">Generado el ${new Date().toLocaleString("es-VE")} por ${esc(usuario)} · Báscula Ganadera</div>
+    <div class="noImp" style="display:flex;gap:8px;margin-top:14px"><button class="btn verde" id="rpImprimir">🖨️ Guardar PDF / imprimir</button><button class="btn gris" id="rpCerrar">Cerrar</button></div>
+    <div class="noImp sub" style="text-align:center">En el teléfono: Guardar PDF → elige "Guardar como PDF" en la impresora y luego compártelo por WhatsApp.</div>`;
+  document.body.classList.add("conReporte");
+  window.scrollTo(0, 0);
+  $("rpImprimir").onclick = () => window.print();
+  $("rpCerrar").onclick = () => { document.body.classList.remove("conReporte"); $("reporte").innerHTML = ""; };
+}
+
 function calcularAlertas() {
   const ahora = Date.now(), act = [...animales.values()].filter(a => a.estado === "activo"), A = [];
   const add = (nivel, icono, texto, vista, clave) => A.push({ nivel, icono, texto, vista, clave });
@@ -7058,9 +7286,9 @@ function renderInicio() {
   renderHeroe();
   const urg = al.filter(a => a.nivel === "alta" || a.nivel === "media").length;
   $("campanaN").textContent = urg; $("campanaN").classList.toggle("oculto", !urg);
-  $("inAlertas").innerHTML = al.length ? al.map(a => `<div class="card alerta ${a.nivel}${a.vista ? " click" : ""}" ${a.vista ? `data-ira="${a.vista}"` : ""}>
+  $("inAlertas").innerHTML = bannerAvisos() + (al.length ? al.map(a => `<div class="card alerta ${a.nivel}${a.vista ? " click" : ""}" ${a.vista ? `data-ira="${a.vista}"` : ""}>
       <span class="ico">${a.icono}</span><span class="txt">${esc(a.texto)}</span>${a.vista ? '<span class="flecha">›</span>' : ""}</div>`).join("")
-    : '<div class="card alerta buena"><span class="ico">✔</span><span class="txt">Todo en orden: no hay alertas.</span></div>';
+    : '<div class="card alerta buena"><span class="ico">✔</span><span class="txt">Todo en orden: no hay alertas.</span></div>');
 
   const ls = [...lotes.values()].map(l => { const an = act.filter(a => a.lote === l.id && a.pesoActual > 0); return { t: l.nombre, v: prom(an.map(a => a.pesoActual)) || 0, extra: an.length + " anim." }; })
     .filter(x => x.v > 0).sort((a, b) => b.v - a.v);

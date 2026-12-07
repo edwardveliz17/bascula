@@ -216,6 +216,40 @@ service cloud.firestore {
       allow delete: if admin();
     }
 
+    // =================================================================
+    //  PRODUCCIÓN, CLIMA, FINANZAS Y FOTOS
+    // =================================================================
+    // Comida/suplemento que se le da a los lotes: lo registra cualquiera activo
+    match /alimentacion/{id} {
+      allow read: if activo();
+      allow create: if activo() && sello() && numeroOk('costo', 0, 100000000) && texto('notas', 1000);
+      allow update: if escrituraBasica() && numeroOk('costo', 0, 100000000) && texto('notas', 1000);
+      allow delete: if admin();
+    }
+    // Pluviómetro: milímetros de lluvia por día
+    match /lluvias/{id} {
+      allow read: if activo();
+      allow create: if activo() && sello() && numeroOk('mm', 0, 1000) && texto('notas', 1000);
+      allow update: if escrituraBasica() && numeroOk('mm', 0, 1000) && texto('notas', 1000);
+      allow delete: if admin();
+    }
+    // Gastos e ingresos de la finca: solo master y administrador los ven y los tocan
+    match /finanzas/{id} {
+      allow read: if admin();
+      allow create, update: if admin() && sello() && numeroOk('monto', 0, 1000000000) && texto('descripcion', 1000);
+      allow delete: if admin();
+    }
+    // Foto de cada animal (una por animal, ya reducida por la app)
+    match /fotos/{animalId} {
+      allow read: if activo();
+      allow create, update: if activo()
+        && request.resource.data.get('animalId', '') == animalId
+        && request.resource.data.get('foto', '') is string
+        && request.resource.data.foto.size() <= 400000
+        && (request.resource.data.get('usuario', '').lower() == correo() || admin());
+      allow delete: if admin();
+    }
+
     // Todo lo que no está arriba queda cerrado
     match /{todo=**} {
       allow read, write: if false;
