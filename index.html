@@ -371,6 +371,24 @@
   .fHero { padding-top: 26px; }
   .fHero h2 { padding-right: 58px; word-break: break-word; }
   .fEd { padding: 6px 10px !important; font-size: 13px !important; }
+
+  /* ===== Finanzas, producción y lluvia ===== */
+  .fTabs { margin: 10px 0 12px; position: sticky; top: 6px; z-index: 5; box-shadow: 0 4px 14px rgba(16,60,36,.12); }
+  .fTabs button { font-size: 12px; padding: 9px 2px; white-space: nowrap; letter-spacing: -.2px; }
+  .finGan { text-align: center; border-top: 6px solid var(--c) !important; margin-top: 10px; }
+  .finNum { font-size: 34px; font-weight: 900; letter-spacing: -1px; color: var(--c, var(--texto)); line-height: 1.15; }
+  .finTabla { width: 100%; }
+  .finTabla td { vertical-align: top; }
+  .finTabla tr[data-fin], .finTabla tr[data-alim], .finTabla tr[data-llu] { cursor: pointer; }
+  .prLote { cursor: pointer; }
+  .prFila { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; margin-top: 10px; }
+  .prFila div { background: #f1f6f3; border-radius: 12px; padding: 8px 2px; }
+  .prFila b { display: block; font-size: 20px; } .prFila span { font-size: 11px; color: var(--suave); }
+  .rkFila { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--linea); cursor: pointer; }
+  .rkFila:last-child { border-bottom: 0; }
+  .rkPos { width: 30px; height: 30px; flex: none; border-radius: 50%; display: grid; place-items: center; background: #eef4f0; font-weight: 800; font-size: 14px; }
+  .rkPos.top { background: linear-gradient(135deg, #ffd36b, #f0a500); color: #fff; }
+  .lluHero { display: flex; gap: 14px; align-items: center; border-left: 6px solid #2f7fd6 !important; }
 </style>
 </head>
 <body>
@@ -418,7 +436,7 @@
   </div>
   <div id="bannerDemo" class="oculto" style="margin-top:10px;background:rgba(255,214,102,.95);color:#4a3500;font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;text-align:center">MODO DEMO · los datos se guardan solo en este teléfono</div>
   <div id="bannerPin" class="oculto" style="margin-top:10px;background:rgba(255,255,255,.95);color:#0b6b45;font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;text-align:center">🔑 Entraste con PIN · todo se guarda en el teléfono y sube solo al volver la señal</div>
-  <div class="hdr-acc"><button id="btnFinca">🏡 Finca</button><button id="btnUsuarios" class="oculto">👥 Usuarios</button><button id="btnReportes">📊 Excel</button><button id="btnSalir">Salir</button></div>
+  <div class="hdr-acc"><button id="btnFinca">🏡 Mi finca</button><button id="btnUsuarios" class="oculto">👥 Usuarios</button><button id="btnReportes">📊 Excel</button><button id="btnSalir">Salir</button></div>
 </header>
 <main>
 
@@ -578,7 +596,8 @@
   <!-- ---------- MI FINCA ---------- -->
   <section class="vista" id="v-finca">
     <button class="btn gris peq" id="btnVolverFinca">← Volver</button>
-    <div id="finca"></div>
+    <div class="seg fTabs" id="fincaTabs"><button data-t="ficha" class="on">🏡 Ficha</button><button data-t="fin">💰 Finanzas</button><button data-t="prod">📈 Producir</button><button data-t="clima">🌧️ Lluvia</button></div>
+    <div id="finca"></div><div id="fincaFin" class="oculto"></div><div id="fincaProd" class="oculto"></div><div id="fincaClima" class="oculto"></div>
   </section>
 
   <!-- ---------- LOTES ---------- -->
@@ -1206,10 +1225,12 @@ let desuscribir = [];
 //  descarga lo que cambió desde la última vez. Cada escritura lleva la hora
 //  del servidor ("actualizado") y los borrados son lógicos ("borrado").
 // ======================================================================
-const SINC = ["animales", "lotes", "potreros", "reproduccion", "sanidad", "ventas", "movimientos", "reglas_trama", "usuarios"];
+const SINC = ["animales", "lotes", "potreros", "reproduccion", "sanidad", "ventas", "movimientos", "reglas_trama", "usuarios", "alimentacion", "lluvias", "finanzas"];
+const mapAlim = new Map(), mapLluvias = new Map(), mapFinanzas = new Map();
+let alimentacion = [], lluvias = [], finanzas = [];
 const mapRepro = new Map(), mapSanidad = new Map(), mapVentas = new Map(), mapMovs = new Map(), mapReglas = new Map(), mapUsuarios = new Map();
-const tienda = c => ({ animales, lotes, potreros, reproduccion: mapRepro, sanidad: mapSanidad, ventas: mapVentas, movimientos: mapMovs, reglas_trama: mapReglas, usuarios: mapUsuarios })[c];
-function regenerar() { repro = [...mapRepro.values()]; const sv = [...mapSanidad.values()]; sanidad = sv.filter(r => !r.clase); programas = sv.filter(r => r.clase === "programa"); fincaInfo = sv.find(r => r.clase === "finca") || {}; ventas = [...mapVentas.values()]; movimientos = [...mapMovs.values()]; }
+const tienda = c => ({ animales, lotes, potreros, reproduccion: mapRepro, sanidad: mapSanidad, ventas: mapVentas, movimientos: mapMovs, reglas_trama: mapReglas, usuarios: mapUsuarios, alimentacion: mapAlim, lluvias: mapLluvias, finanzas: mapFinanzas })[c];
+function regenerar() { repro = [...mapRepro.values()]; const sv = [...mapSanidad.values()]; sanidad = sv.filter(r => !r.clase); programas = sv.filter(r => r.clase === "programa"); fincaInfo = sv.find(r => r.clase === "finca") || {}; ventas = [...mapVentas.values()]; movimientos = [...mapMovs.values()]; alimentacion = [...mapAlim.values()]; lluvias = [...mapLluvias.values()]; finanzas = [...mapFinanzas.values()]; }
 function aplicar(col, id, data) { const m = tienda(col); if (!data || data.borrado) m.delete(id); else m.set(id, { id, ...data }); }
 let refrescoPend = false;
 function pedirRefresco() {
@@ -1248,7 +1269,7 @@ function maxActualizado(docs) {
 // se escuchan completas (no por cambios), así nunca se pierde un documento creado allí.
 const SINC_COMPLETAS = ["usuarios"];
 async function sincronizar(col) {
-  const err = e => { console.warn("sync " + col, e); if (sinPermiso(e)) avisarSinAcceso(col); };
+  const err = e => { console.warn("sync " + col, e); if (!sinPermiso(e)) return; if (COLS_NUEVAS.includes(col)) { reglasPend.add(col); return; } avisarSinAcceso(col); };
   if (SINC_COMPLETAS.includes(col)) {
     desuscribir.push(onSnapshot(collection(db, col), { includeMetadataChanges: true }, s => {
       tienda(col).clear(); s.forEach(d => aplicar(col, d.id, d.data())); pedirRefresco();
@@ -1565,12 +1586,15 @@ window.addEventListener("online", () => { $("bannerPin")?.classList.add("oculto"
 function escuchar() {
   SINC.forEach(c => tienda(c).clear()); regenerar();
   if (DEMO) {
-    SINC.forEach(col => desuscribir.push(onSnapshot(collection(db, col), s => {
+    finanzasIniciadas = false;
+    SINC.filter(c => c !== "finanzas").forEach(col => desuscribir.push(onSnapshot(collection(db, col), s => {
       tienda(col).clear(); s.forEach(d => aplicar(col, d.id, d.data())); pedirRefresco();
     }, e => console.error(e))));
     return;
   }
-  SINC.forEach(col => sincronizar(col));
+  finanzasIniciadas = false;
+  SINC.filter(c => c !== "finanzas").forEach(col => sincronizar(col));
+  setTimeout(iniciarFinanzas, 1500);
 }
 
 function refrescar() {
@@ -5526,6 +5550,7 @@ function aplicarRol() {
   $("btnReportes").classList.toggle("oculto", !puede("reportes"));
   $("btnNuevaVenta").classList.toggle("oculto", !puede("ventas"));
   $("tabExcel").classList.toggle("oculto", !puede("importar"));
+  if (typeof iniciarFinanzas === "function") setTimeout(iniciarFinanzas, 0);
   // Usuario desactivado por el master: no puede seguir usando la app
   const yo = mapUsuarios.get(String(usuario).toLowerCase());
   if (!DEMO && usuario && yo && inactivo(yo) && !masters.map(x => String(x).toLowerCase()).includes(String(usuario).toLowerCase())) {
@@ -5643,7 +5668,7 @@ const inactivo = u => u?.activo === false || ["false", "no", "inactivo", "desact
 const PERMISOS = {
   ventas: ["master", "administrador"], anularVenta: ["master"], muerte: ["master", "administrador"],
   borrar: ["master", "administrador"], reportes: ["master", "administrador"], importar: ["master", "administrador"],
-  pesoManual: ["master"], usuarios: ["master"], finca: ["master", "administrador"], programas: ["master", "administrador"], respaldo: ["master"], catalogoAprobar: ["master"]
+  pesoManual: ["master"], usuarios: ["master"], finca: ["master", "administrador"], programas: ["master", "administrador"], finanzas: ["master", "administrador"], respaldo: ["master"], catalogoAprobar: ["master"]
 };
 function miRol() {
   if (DEMO || esMaster()) return "master";
@@ -6180,7 +6205,7 @@ const urlWeb = v => { v = String(v || "").trim(); return !v ? "" : /^https?:\/\/
 const soloDigitos = v => String(v || "").replace(/[^\d+]/g, "");
 const nombreFinca = () => fincaInfo.nombre || (() => { try { return localStorage.getItem("finca_nombre") || ""; } catch (_) { return ""; } })();
 
-function renderFinca() {
+function renderFichaFinca() {
   const f = fincaInfo, act = [...animales.values()].filter(a => a.estado === "activo");
   const pots = [...potreros.values()], pastos = pots.filter(p => p.tipo !== "corral");
   const haPot = pastos.reduce((t, p) => t + (p.hectareas || 0), 0);
@@ -6339,6 +6364,399 @@ function formFinca() {
   };
 }
 
+
+// ======================================================================
+//  MI FINCA · PESTAÑAS (Ficha · Finanzas · Producción · Lluvia)
+// ======================================================================
+let tabFinca = "ficha";
+// Colecciones nuevas: si las reglas de Firebase aún no las permiten, se avisa sin asustar
+const COLS_NUEVAS = ["alimentacion", "lluvias", "finanzas", "fotos"];
+const reglasPend = new Set();
+const avisoReglas = col => reglasPend.has(col) ? `<div class="aviso" style="background:#fff7e3;color:#6b4a00;margin-bottom:10px">⚠️ Para que esto se guarde en Firebase falta pegar las <b>reglas nuevas</b> (reglas.txt) en la consola de Firebase. Mientras tanto queda solo en este teléfono.</div>` : "";
+const errNueva = col => e => { if (sinPermiso(e)) { reglasPend.add(col); alert("⚠️ Firebase todavía no permite guardar esto: falta pegar las reglas nuevas (reglas.txt) en la consola de Firebase."); refrescar(); } else errorGuardar(e); };
+
+function renderFinca() {
+  const t = tabFinca;
+  $("fincaTabs").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
+  ["ficha", "fin", "prod", "clima"].forEach(k => $({ ficha: "finca", fin: "fincaFin", prod: "fincaProd", clima: "fincaClima" }[k]).classList.toggle("oculto", k !== t));
+  if (t === "ficha") renderFichaFinca();
+  if (t === "fin") renderFinanzas();
+  if (t === "prod") renderProduccion();
+  if (t === "clima") renderLluvia();
+}
+$("fincaTabs").onclick = e => { const b = e.target.closest("[data-t]"); if (!b) return; tabFinca = b.dataset.t; renderFinca(); window.scrollTo(0, 0); };
+
+// Guardar un dato suelto en la ficha de la finca (precio del kilo, peso de venta…)
+function guardarDatoFinca(datos) {
+  if (!exigir("finca")) return;
+  const base = fincaInfo.clase ? { ...fincaInfo } : { clase: "finca", nombre: nombreFinca() || "Mi finca" };
+  delete base.id; delete base.actualizado;
+  setDoc(doc(db, "sanidad", "finca"), { ...base, ...datos, actualizadoPor: usuario, editadoMs: Date.now() }).catch(errorGuardar);
+}
+function pedirPrecioKg() {
+  const v = prompt("Precio del kilo en pie ($/kg) para calcular el valor del rebaño:", fincaInfo.precioKg ?? "");
+  if (v == null) return;
+  const n = Number(String(v).replace(",", "."));
+  if (!(n > 0)) return alert("Escribe un precio válido.");
+  guardarDatoFinca({ precioKg: n });
+}
+
+// ======================================================================
+//  FINANZAS: gastos, otros ingresos, ganancia real, costo por kilo
+// ======================================================================
+const CAT_GASTO = ["Nómina y obreros", "Alimento y suplementos", "Sanidad y veterinario", "Combustible", "Mantenimiento y reparaciones", "Maquinaria y equipos",
+  "Servicios (luz, agua, internet)", "Pastos, semillas y fertilizantes", "Fletes y transporte", "Impuestos y trámites", "Compra de animales", "Otros gastos"];
+const CAT_INGRESO = ["Venta de ganado", "Venta de leche", "Venta de queso", "Alquiler de potreros", "Servicio de toro", "Otros ingresos"];
+const ICO_CAT = { "Nómina y obreros": "👷", "Alimento y suplementos": "🌽", "Sanidad y veterinario": "💉", "Combustible": "⛽", "Mantenimiento y reparaciones": "🔧",
+  "Maquinaria y equipos": "🚜", "Servicios (luz, agua, internet)": "💡", "Pastos, semillas y fertilizantes": "🌱", "Fletes y transporte": "🚚", "Impuestos y trámites": "🧾",
+  "Compra de animales": "🐂", "Otros gastos": "📦", "Venta de ganado": "🐄", "Venta de leche": "🥛", "Venta de queso": "🧀", "Alquiler de potreros": "🌾", "Servicio de toro": "🐃", "Otros ingresos": "💵" };
+const PERIODOS_FIN = { mes: "Este mes", mesAnt: "Mes pasado", ano: "Este año", doce: "12 meses" };
+let periodoFin = "mes";
+function rangoPeriodo(k) {
+  const h = new Date(), y = h.getFullYear(), m = h.getMonth();
+  const r = { mes: [y, m, y, m + 1], mesAnt: [y, m - 1, y, m], ano: [y, 0, y + 1, 0], doce: [y, m - 11, y, m + 1] }[k] || [y, m, y, m + 1];
+  return [new Date(r[0], r[1], 1).getTime(), new Date(r[2], r[3], 1).getTime()];
+}
+// Todos los movimientos de dinero: los que se cargan a mano y los que la app ya conoce
+function movimientosFin(desde, hasta) {
+  const L = [], en = t => t >= desde && t < hasta;
+  ventas.forEach(v => { if (en(v.fechaMs) && v.total) L.push({ id: "v_" + v.id, fechaMs: v.fechaMs, tipo: "ingreso", categoria: "Venta de ganado", monto: v.total, desc: `Venta${v.ticket ? " " + v.ticket : ""} · ${(v.animales || []).length} animal(es)${v.comprador ? " · " + v.comprador : ""}`, auto: "Ventas" }); });
+  sanidad.forEach(r => { if (en(r.fechaMs) && r.costo > 0) L.push({ id: "s_" + r.id, fechaMs: r.fechaMs, tipo: "gasto", categoria: "Sanidad y veterinario", monto: r.costo, desc: `${r.producto || "Sanidad"} · ${destinoSan(r)}`, loteId: r.loteId || "", animalesIds: r.animales || [], auto: "Sanidad" }); });
+  alimentacion.forEach(r => { if (en(r.fechaMs) && r.costo > 0) L.push({ id: "a_" + r.id, fechaMs: r.fechaMs, tipo: "gasto", categoria: "Alimento y suplementos", monto: r.costo, desc: `${r.producto} · ${num(r.cantidad)} ${r.unidad || ""} · ${nombreLote(r.loteId)}`, loteId: r.loteId || "", auto: "Alimentación" }); });
+  animales.forEach(a => { const f = a.fechaCompraMs || a.creadoMs; if (a.costoCompra > 0 && f && en(f)) L.push({ id: "c_" + a.id, fechaMs: f, tipo: "gasto", categoria: "Compra de animales", monto: a.costoCompra, desc: `Compra ${a.arete}`, loteId: a.lote || "", auto: "Animales" }); });
+  finanzas.forEach(r => { if (en(r.fechaMs)) L.push({ ...r, desc: r.descripcion || "", manual: true }); });
+  return L.sort((a, b) => b.fechaMs - a.fechaMs);
+}
+// Kilos ganados (pesadas del período): se piden a Firebase solo cuando se necesitan
+const cacheKg = new Map();
+async function kgGanados(desde, hasta) {
+  const k = desde + "_" + hasta, c = cacheKg.get(k);
+  if (c && Date.now() - c.t < 5 * 60000) return c.v;
+  const out = { total: 0, porLote: {}, n: 0 };
+  try {
+    const s = await getDocs(query(collection(db, "pesadas"), where("fechaMs", ">=", desde)));
+    s.forEach(d => {
+      const p = d.data();
+      if (p.fechaMs >= hasta || p.cargaInicial || !(p.pesoAnterior > 0) || !(p.peso > 0)) return;
+      const g = p.peso - p.pesoAnterior;
+      out.total += g; out.n++; out.porLote[p.lote || ""] = (out.porLote[p.lote || ""] || 0) + g;
+    });
+  } catch (e) { console.warn("kg ganados", e); out.error = true; }
+  cacheKg.set(k, { t: Date.now(), v: out });
+  return out;
+}
+
+function renderFinanzas() {
+  const el = $("fincaFin");
+  if (!puede("finanzas")) { el.innerHTML = '<div class="card vacVacio"><div style="font-size:40px">🔒</div><b>Solo para administradores</b><div class="sub">Las finanzas de la finca las ven el master y los administradores.</div></div>'; return; }
+  iniciarFinanzas();
+  const [desde, hasta] = rangoPeriodo(periodoFin);
+  const L = movimientosFin(desde, hasta);
+  const ing = L.filter(x => x.tipo === "ingreso").reduce((t, x) => t + x.monto, 0);
+  const egr = L.filter(x => x.tipo === "gasto").reduce((t, x) => t + x.monto, 0);
+  const oper = L.filter(x => x.tipo === "gasto" && x.categoria !== "Compra de animales").reduce((t, x) => t + x.monto, 0);
+  const gan = ing - egr, margen = ing ? gan / ing * 100 : null;
+  const act = [...animales.values()].filter(a => a.estado === "activo");
+  const kgVivo = act.reduce((t, a) => t + (a.pesoActual || 0), 0), sinPeso = act.filter(a => !a.pesoActual).length;
+  const precio = fincaInfo.precioKg || null;
+  // por categoría
+  const porCat = {};
+  L.filter(x => x.tipo === "gasto").forEach(x => porCat[x.categoria] = (porCat[x.categoria] || 0) + x.monto);
+  // 12 meses
+  const h = new Date(), meses = [];
+  for (let i = 11; i >= 0; i--) {
+    const d0 = new Date(h.getFullYear(), h.getMonth() - i, 1).getTime(), d1 = new Date(h.getFullYear(), h.getMonth() - i + 1, 1).getTime();
+    const ml = movimientosFin(d0, d1);
+    meses.push({ t: new Date(d0).toLocaleDateString("es", { month: "short" }).replace(".", ""), i: ml.filter(x => x.tipo === "ingreso").reduce((t, x) => t + x.monto, 0), g: ml.filter(x => x.tipo === "gasto").reduce((t, x) => t + x.monto, 0) });
+  }
+  el.innerHTML = `${avisoReglas("finanzas")}
+    <div class="seg" id="finPer">${Object.entries(PERIODOS_FIN).map(([k, v]) => `<button data-p="${k}" class="${k === periodoFin ? "on" : ""}">${v}</button>`).join("")}</div>
+    <div class="card finGan" style="--c:${gan >= 0 ? "#0f8a52" : "#c0392b"}">
+      <span class="sub">Ganancia ${PERIODOS_FIN[periodoFin].toLowerCase()}</span>
+      <div class="finNum">${gan < 0 ? "−" : ""}${dinero(Math.abs(gan))}</div>
+      <div class="sub">${margen == null ? "Sin ingresos en el período" : `Margen ${Math.round(margen)}%`}</div>
+      <div class="dos" style="margin-top:12px;text-align:center"><div><b style="color:#0f8a52;font-size:18px">${dinero(ing)}</b><div class="sub">⬆ Ingresos</div></div><div><b style="color:#c0392b;font-size:18px">${dinero(egr)}</b><div class="sub">⬇ Egresos</div></div></div>
+    </div>
+    <div class="dos" style="margin-top:0"><button class="btn verde peq" id="finGasto">➖ Gasto</button><button class="btn peq" id="finIngreso">➕ Ingreso</button></div>
+    <div class="stats" id="finKpis">
+      <div><b id="finCostoKg">…</b><span>Costo / kg</span></div>
+      <div><b id="finKg">…</b><span>Kg ganados</span></div>
+      <div><b>${dinero(oper).replace(/,\d\d$/, "")}</b><span>Costo operativo</span></div>
+      <div><b>${precio ? dinero(kgVivo * precio).replace(/,\d\d$/, "") : "—"}</b><span>Valor rebaño</span></div>
+    </div>
+    <div class="card" style="margin-top:10px"><div class="fila"><b>🐄 Valor del rebaño hoy</b><button class="btn gris peq" id="finPrecio" style="margin:0">✏️ $/kg</button></div>
+      ${precio ? `<div class="sub" style="margin-top:6px">${num(kgVivo)} kg en pie × ${dinero(precio)}/kg = <b style="color:var(--texto)">${dinero(kgVivo * precio)}</b>${sinPeso ? ` · ${sinPeso} animal(es) sin peso no cuentan` : ""}</div>
+        ${grafBarrasH([...lotes.values()].map(l => { const an = act.filter(a => a.lote === l.id); return { t: l.nombre, v: an.reduce((t, a) => t + (a.pesoActual || 0), 0) * precio, extra: an.length + " anim." }; }).filter(x => x.v > 0).sort((a, b) => b.v - a.v), v => dinero(v).replace(/,\d\d$/, ""), "#8e44ad")}`
+        : '<div class="sub" style="margin-top:6px">Pon el precio del kilo en pie para ver cuánto vale tu ganado.</div>'}</div>
+    <h3>📊 Últimos 12 meses</h3><div class="card">${grafIngEgr(meses)}</div>
+    <h3>⬇ ¿En qué se va el dinero?</h3><div class="card">${grafBarrasH(Object.entries(porCat).sort((a, b) => b[1] - a[1]).map(([t, v]) => ({ t: (ICO_CAT[t] || "") + " " + t, v, extra: egr ? Math.round(v / egr * 100) + "%" : "" })), v => dinero(v), "#c0392b")}</div>
+    <h3>🐂 Costo por lote</h3><div id="finLotes"><div class="vacio">Calculando kilos ganados…</div></div>
+    <h3>🧾 Movimientos</h3>
+    ${L.length ? `<table class="finTabla"><tr><th>Fecha</th><th>Concepto</th><th style="text-align:right">Monto</th></tr>${L.slice(0, 80).map(x => `<tr ${x.manual ? `data-fin="${x.id}"` : ""}>
+      <td>${fecha(x.fechaMs)}</td><td><b>${ICO_CAT[x.categoria] || ""} ${esc(x.categoria)}</b><br><span class="sub">${esc(x.desc || "")}${x.auto ? ` · <i>de ${x.auto}</i>` : ""}${x.loteId ? " · " + esc(nombreLote(x.loteId)) : ""}</span></td>
+      <td style="text-align:right;white-space:nowrap;color:${x.tipo === "ingreso" ? "#0f8a52" : "#c0392b"};font-weight:800">${x.tipo === "ingreso" ? "+" : "−"}${dinero(x.monto)}</td></tr>`).join("")}</table>${L.length > 80 ? `<div class="sub">Mostrando 80 de ${L.length}. El Excel trae todos.</div>` : ""}`
+      : '<div class="vacio">No hay movimientos en este período. Toca ➖ Gasto o ➕ Ingreso.</div>'}
+    <div class="sub" style="margin:10px 0 24px">Las ventas, la sanidad, la alimentación y la compra de animales se suman solas. Aquí cargas lo demás: nómina, combustible, reparaciones, leche…</div>`;
+  // kilos ganados y costo por lote (asíncrono)
+  kgGanados(desde, hasta).then(kg => {
+    if (tabFinca !== "fin" || !$("finCostoKg")) return;
+    $("finKg").textContent = kg.error ? "—" : num(kg.total);
+    $("finCostoKg").textContent = kg.total > 0 ? dinero(oper / kg.total) : "—";
+    const general = L.filter(x => x.tipo === "gasto" && x.categoria !== "Compra de animales" && !x.loteId && !(x.animalesIds || []).length).reduce((t, x) => t + x.monto, 0);
+    const cab = act.length || 1;
+    const filas = [...lotes.values()].map(l => {
+      const n = act.filter(a => a.lote === l.id).length;
+      let dir = 0;
+      L.filter(x => x.tipo === "gasto" && x.categoria !== "Compra de animales").forEach(x => {
+        if (x.loteId === l.id && !(x.animalesIds || []).length) dir += x.monto;
+        else if ((x.animalesIds || []).length) { const ids = x.animalesIds; dir += x.monto * ids.filter(i => animales.get(i)?.lote === l.id).length / ids.length; }
+      });
+      const tot = dir + general * n / cab, kgl = kg.porLote[l.id] || 0;
+      return { l, n, dir, tot, kgl };
+    }).filter(f => f.n || f.dir || f.kgl);
+    $("finLotes").innerHTML = filas.length ? `<table class="finTabla"><tr><th>Lote</th><th style="text-align:right">Costo</th><th style="text-align:right">Kg ganados</th><th style="text-align:right">$/kg</th></tr>${filas.map(f => `<tr><td><b>${esc(f.l.nombre)}</b><br><span class="sub">${f.n} anim. · directo ${dinero(f.dir)}</span></td>
+      <td style="text-align:right">${dinero(f.tot)}</td><td style="text-align:right">${num(f.kgl)}</td><td style="text-align:right;font-weight:800">${f.kgl > 0 ? dinero(f.tot / f.kgl) : "—"}</td></tr>`).join("")}</table>
+      <div class="sub" style="margin-top:4px">Costo = gastos del lote + su parte de los gastos generales según el número de animales.${precio ? ` Con el kilo a ${dinero(precio)}, todo lote con $/kg por debajo de eso está dando ganancia.` : ""}</div>` : '<div class="vacio">Sin datos de lotes en el período.</div>';
+  });
+}
+function grafIngEgr(m) {
+  const max = Math.max(1, ...m.map(x => Math.max(x.i, x.g))), W = 600, H = 150, bw = W / m.length;
+  if (!m.some(x => x.i || x.g)) return '<div class="vacio">Sin movimientos todavía.</div>';
+  return `<svg viewBox="0 0 ${W} ${H + 40}" width="100%">${m.map((x, k) => {
+    const x0 = k * bw + bw * 0.12, w = bw * 0.36, hi = x.i / max * H, hg = x.g / max * H, net = x.i - x.g;
+    return `<rect x="${x0}" y="${H - hi + 4}" width="${w}" height="${Math.max(hi, 1)}" rx="5" fill="#2fae66"/><rect x="${x0 + w + 2}" y="${H - hg + 4}" width="${w}" height="${Math.max(hg, 1)}" rx="5" fill="#e0675a"/>
+      <text x="${x0 + w}" y="${H + 22}" text-anchor="middle" style="font-size:13px;fill:#5b6d63">${esc(x.t)}</text>
+      ${x.i || x.g ? `<text x="${x0 + w}" y="${H + 38}" text-anchor="middle" style="font-size:11px;font-weight:800;fill:${net >= 0 ? "#0f8a52" : "#c0392b"}">${net >= 0 ? "+" : "−"}${abreviar(Math.abs(net))}</text>` : ""}`;
+  }).join("")}</svg><div class="fila sub" style="justify-content:center;gap:16px"><span><span class="pto" style="background:#2fae66;display:inline-block"></span> Ingresos</span><span><span class="pto" style="background:#e0675a;display:inline-block"></span> Egresos</span><span>abajo: ganancia</span></div>`;
+}
+const abreviar = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace(".", ",") + "M" : n >= 1e3 ? Math.round(n / 1e3) + "k" : String(Math.round(n));
+
+$("fincaFin").onclick = e => {
+  const t = e.target;
+  const p = t.closest("[data-p]"); if (p) { periodoFin = p.dataset.p; return renderFinanzas(); }
+  if (t.closest("#finGasto")) return formMovFin(null, "gasto");
+  if (t.closest("#finIngreso")) return formMovFin(null, "ingreso");
+  if (t.closest("#finPrecio")) return pedirPrecioKg();
+  const f = t.closest("[data-fin]"); if (f) return formMovFin(f.dataset.fin);
+};
+
+function formMovFin(id, tipoIni) {
+  if (!exigir("finanzas")) return;
+  const r = id ? finanzas.find(x => x.id === id) : { tipo: tipoIni || "gasto", fechaMs: Date.now() };
+  if (!r) return;
+  let tipo = r.tipo;
+  const cats = () => (tipo === "ingreso" ? CAT_INGRESO.filter(c => c !== "Venta de ganado") : CAT_GASTO.filter(c => c !== "Compra de animales")).map(c => `<option ${r.categoria === c ? "selected" : ""}>${c}</option>`).join("");
+  abrirModal(`<h2>${id ? "✏️ Editar movimiento" : "💰 Nuevo movimiento"}</h2>
+    <div class="seg" id="mfTipo"><button data-t="gasto" class="${tipo === "gasto" ? "on" : ""}">➖ Gasto</button><button data-t="ingreso" class="${tipo === "ingreso" ? "on" : ""}">➕ Ingreso</button></div>
+    <div class="dos"><div><label>Fecha</label><input id="mfFecha" type="date" value="${isoDe(r.fechaMs)}"></div><div><label>Monto ($) *</label><input id="mfMonto" type="number" inputmode="decimal" value="${r.monto ?? ""}"></div></div>
+    <label>Categoría</label><select id="mfCat">${cats()}</select>
+    <label>Descripción</label><input id="mfDesc" value="${esc(r.descripcion || "")}" placeholder="Ej: quincena obreros, gasoil tractor…">
+    <div class="dos"><div><label>Lote (opcional)</label><select id="mfLote"><option value="">General de la finca</option>${opcionesLote(r.loteId || "", false)}</select></div>
+      <div><label id="mfProvL">${tipo === "ingreso" ? "Cliente" : "Proveedor"}</label><input id="mfProv" value="${esc(r.proveedor || "")}"></div></div>
+    <div class="sub">Si el gasto es de un lote (ej: alimento del lote Ceba), elígelo y se le carga a ese lote en el costo por kilo.</div>
+    <button class="btn verde" id="mfOk">Guardar</button>
+    ${id ? '<button class="btn rojo" id="mfBorrar">Eliminar</button>' : ""}
+    <button class="btn gris" id="mfNo">Cancelar</button>`);
+  if (r.loteId) $("mfLote").value = r.loteId;
+  $("mfTipo").onclick = e => { const b = e.target.closest("[data-t]"); if (!b) return; tipo = b.dataset.t; $("mfTipo").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); $("mfCat").innerHTML = cats(); $("mfProvL").textContent = tipo === "ingreso" ? "Cliente" : "Proveedor"; };
+  $("mfNo").onclick = cerrarModal;
+  if ($("mfBorrar")) $("mfBorrar").onclick = () => { if (confirm("¿Eliminar este movimiento?")) { deleteDoc(doc(db, "finanzas", id)).catch(errNueva("finanzas")); cerrarModal(); } };
+  $("mfOk").onclick = () => {
+    const monto = Number(String($("mfMonto").value).replace(",", "."));
+    if (!(monto > 0)) return alert("Escribe el monto.");
+    const d = { tipo, fechaMs: $("mfFecha").value === hoyISO() && !id ? Date.now() : (isoAms($("mfFecha").value) || Date.now()), monto, categoria: $("mfCat").value,
+      descripcion: $("mfDesc").value.trim(), loteId: $("mfLote").value, proveedor: $("mfProv").value.trim() };
+    if (id) updateDoc(doc(db, "finanzas", id), d).catch(errNueva("finanzas"));
+    else setDoc(doc(collection(db, "finanzas")), { ...d, usuario, creadoMs: Date.now() }).catch(errNueva("finanzas"));
+    cerrarModal();
+  };
+}
+
+// ======================================================================
+//  PRODUCCIÓN: cuándo llega cada animal al peso de venta, ranking y alimentación
+// ======================================================================
+const objetivoDe = a => { const l = lotes.get(a.lote); return l?.pesoObjetivo || l?.pesoPaso || fincaInfo.pesoVenta || null; };
+const gdpDe = a => a.gdpTotal > 0.02 ? a.gdpTotal : a.gdpUltima > 0.02 ? a.gdpUltima : null;
+function proyeccion(a) {
+  const obj = objetivoDe(a);
+  if (!obj || !a.pesoActual) return null;
+  if (a.pesoActual >= obj) return { obj, listo: true, dias: 0, fechaMs: a.fechaUltPeso || Date.now() };
+  const g = gdpDe(a);
+  if (!g) return { obj, sinGdp: true };
+  const dias = Math.ceil((obj - a.pesoActual) / g), f = (a.fechaUltPeso || Date.now()) + dias * DIA;
+  return { obj, g, dias, fechaMs: f, faltan: obj - a.pesoActual, yaDeberia: f < Date.now() };
+}
+let rkLote = "", rkOrden = "mejores";
+function renderProduccion() {
+  const act = [...animales.values()].filter(a => a.estado === "activo");
+  const hoy = Date.now(), precio = fincaInfo.precioKg || null;
+  const ls = [...lotes.values()].filter(l => !l.tipo).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  const grupos = ls.map(l => {
+    const an = act.filter(a => a.lote === l.id).map(a => ({ a, p: proyeccion(a) }));
+    const con = an.filter(x => x.p && !x.p.sinGdp);
+    const listos = an.filter(x => x.p?.listo || x.p?.yaDeberia).length;
+    const en = d => con.filter(x => !x.p.listo && !x.p.yaDeberia && x.p.fechaMs - hoy <= d * DIA).length;
+    const fechas = con.map(x => x.p.listo ? hoy : x.p.fechaMs).sort((a, b) => a - b);
+    const f80 = fechas.length ? fechas[Math.max(0, Math.ceil(fechas.length * 0.8) - 1)] : null;
+    const obj = l.pesoObjetivo || l.pesoPaso || fincaInfo.pesoVenta || null;
+    return { l, an, listos, d30: en(30), d60: en(60), d90: en(90), sinDatos: an.length - con.length, f80, obj, gdp: promL(an.map(x => gdpDe(x.a)).filter(Boolean)) };
+  }).filter(g => g.an.length);
+  // ranking
+  const pool = act.filter(a => (!rkLote || a.lote === rkLote) && gdpDe(a) && a.fechaPesoInicial && hoy - a.fechaPesoInicial >= 14 * DIA);
+  const promG = promL(pool.map(gdpDe)) || 0;
+  const orden = pool.slice().sort((a, b) => rkOrden === "mejores" ? gdpDe(b) - gdpDe(a) : gdpDe(a) - gdpDe(b)).slice(0, 10);
+  // alimentación de los últimos 30 días por lote
+  const hace30 = hoy - 30 * DIA, alim30 = alimentacion.filter(r => r.fechaMs >= hace30);
+  $("fincaProd").innerHTML = `
+    <div class="card"><div class="fila"><b>🎯 Peso de venta general</b><button class="btn gris peq" id="prPeso" style="margin:0">✏️ ${fincaInfo.pesoVenta ? num(fincaInfo.pesoVenta) + " kg" : "Definir"}</button></div>
+      <div class="sub" style="margin-top:4px">Se usa para los lotes que no tienen su propio peso objetivo. Con la ganancia diaria de cada animal la app calcula cuándo llega.</div></div>
+    <h3>📅 ¿Cuándo estarán listos?</h3>
+    ${grupos.length ? grupos.map(g => `<div class="card prLote" data-prlote="${g.l.id}">
+      <div class="fila"><b>${esc(g.l.nombre)}</b><span class="chip ${g.obj ? "ok" : "amar"}">${g.obj ? "Meta " + num(g.obj) + " kg" : "Sin meta"}</span></div>
+      ${g.obj ? `<div class="prFila">
+        <div><b style="color:#0f8a52">${g.listos}</b><span>Listos</span></div><div><b>${g.d30}</b><span>≤ 30 días</span></div><div><b>${g.d60 - g.d30}</b><span>31-60</span></div><div><b>${g.d90 - g.d60}</b><span>61-90</span></div></div>
+        <div class="sub" style="margin-top:6px">${g.f80 ? `📌 El 80% del lote estará listo para el <b style="color:var(--texto)">${fecha(g.f80)}</b>` : "Falta pesar dos veces para proyectar."}${g.gdp ? ` · GDP prom. ${num(g.gdp, 2)} kg/día` : ""}${g.sinDatos ? ` · ${g.sinDatos} sin datos suficientes` : ""}</div>
+        ${precio ? `<div class="sub">💵 Al llegar a la meta valdría ≈ <b style="color:var(--texto)">${dinero(g.an.length * g.obj * precio)}</b></div>` : ""}`
+        : '<div class="sub" style="margin-top:6px">Ponle peso objetivo al lote (Lotes → Editar) o define el peso de venta general.</div>'}
+    </div>`).join("") : '<div class="vacio">No hay lotes con animales.</div>'}
+    <h3>🏆 Ranking de ganancia diaria</h3>
+    <div class="dos" style="margin-top:0"><select id="rkLote"><option value="">Todos los lotes</option>${opcionesLote(rkLote, false)}</select>
+      <div class="seg" id="rkOrden" style="margin:0"><button data-o="mejores" class="${rkOrden === "mejores" ? "on" : ""}">Mejores</button><button data-o="peores" class="${rkOrden === "peores" ? "on" : ""}">Peores</button></div></div>
+    ${orden.length ? `<div class="card" style="padding:6px 12px">${orden.map((a, i) => { const g = gdpDe(a), bajo = g < promG * 0.5;
+      return `<div class="rkFila" data-ver="${a.id}"><span class="rkPos ${i < 3 && rkOrden === "mejores" ? "top" : ""}">${i + 1}</span><span style="flex:1;min-width:0"><b>${esc(a.arete)}</b> <span class="sub">${esc(nombreLote(a.lote))} · ${kg(a.pesoActual)}</span>${bajo ? '<br><span class="chip mal" style="font-size:11px">⚠ Menos de la mitad del promedio: revisar o descartar</span>' : ""}</span>
+        <span style="text-align:right"><b style="color:${g >= promG ? "#0f8a52" : "#c0392b"}">${num(g, 2)}</b><br><span class="sub">kg/día</span></span></div>`; }).join("")}
+      <div class="sub" style="padding:6px 0">Promedio del grupo: ${num(promG, 2)} kg/día · ${pool.length} animales con 2 pesadas o más separadas 14 días</div></div>`
+      : '<div class="vacio">Hacen falta al menos dos pesadas separadas 14 días.</div>'}
+    <div class="fila" style="margin-top:18px"><h3 style="margin:0">🌽 Alimentación y suplementos</h3><button class="btn verde peq" id="alNuevo">+ Registrar</button></div>
+    ${avisoReglas("alimentacion")}
+    ${ls.length ? `<div class="card" style="padding:6px 12px">${ls.map(l => { const r = alim30.filter(x => x.loteId === l.id), n = act.filter(a => a.lote === l.id).length, c = r.reduce((t, x) => t + (x.costo || 0), 0);
+      const gp = promL(act.filter(a => a.lote === l.id).map(gdpDe).filter(Boolean));
+      return n || r.length ? `<div class="rkFila"><span style="flex:1;min-width:0"><b>${esc(l.nombre)}</b><br><span class="sub">${r.length ? [...new Set(r.map(x => x.producto))].slice(0, 3).map(esc).join(", ") : "Sin registros en 30 días"}</span></span>
+        <span style="text-align:right"><b>${c ? dinero(c) : "—"}</b><br><span class="sub">${c && n ? dinero(c / n / 30) + "/anim/día" : ""}${gp ? " · GDP " + num(gp, 2) : ""}</span></span></div>` : ""; }).join("")}</div>` : ""}
+    ${alimentacion.length ? `<table class="finTabla" style="margin-top:8px"><tr><th>Fecha</th><th>Lote · producto</th><th style="text-align:right">Costo</th></tr>${alimentacion.slice().sort((a, b) => b.fechaMs - a.fechaMs).slice(0, 30).map(r => `<tr data-alim="${r.id}"><td>${fecha(r.fechaMs)}</td><td><b>${esc(nombreLote(r.loteId))}</b><br><span class="sub">${esc(r.producto)} · ${num(r.cantidad)} ${esc(r.unidad || "")}</span></td><td style="text-align:right">${r.costo ? dinero(r.costo) : "—"}</td></tr>`).join("")}</table>` : '<div class="sub">Registra la sal, el alimento o la melaza que le das a cada lote: así ves si sube la ganancia diaria y cuánto te cuesta.</div>'}
+    <div style="height:24px"></div>`;
+}
+$("fincaProd").onclick = e => {
+  const t = e.target;
+  if (t.closest("#prPeso")) {
+    const v = prompt("Peso de venta general (kg):", fincaInfo.pesoVenta ?? "");
+    if (v == null) return; const n = Number(v); if (!(n > 50 && n < 1500)) return alert("Escribe un peso válido.");
+    return guardarDatoFinca({ pesoVenta: n });
+  }
+  const o = t.closest("[data-o]"); if (o) { rkOrden = o.dataset.o; return renderProduccion(); }
+  if (t.closest("#alNuevo")) return formAlimentacion(null);
+  const al = t.closest("[data-alim]"); if (al) return formAlimentacion(al.dataset.alim);
+  const v = t.closest("[data-ver]"); if (v) return abrirDetalle(v.dataset.ver);
+  const pl = t.closest("[data-prlote]"); if (pl) return verProyeccionLote(pl.dataset.prlote);
+};
+$("fincaProd").onchange = e => { if (e.target.id === "rkLote") { rkLote = e.target.value; renderProduccion(); } };
+
+function verProyeccionLote(lid) {
+  const l = lotes.get(lid); if (!l) return;
+  const an = [...animales.values()].filter(a => a.estado === "activo" && a.lote === lid).map(a => ({ a, p: proyeccion(a) }))
+    .sort((x, y) => (x.p?.listo ? 0 : x.p?.fechaMs || 9e15) - (y.p?.listo ? 0 : y.p?.fechaMs || 9e15));
+  abrirModal(`<h2>📅 ${esc(l.nombre)}</h2><div class="sub">Proyección con la ganancia diaria de cada animal.</div>
+    <div style="margin-top:10px;max-height:60vh;overflow-y:auto">${an.map(({ a, p }) => `<div class="card" style="margin:0 0 6px;padding:10px 12px" data-veran="${a.id}">
+      <div class="fila"><b>${esc(a.arete)}</b>${!p ? '<span class="chip">Sin peso o meta</span>' : p.listo ? '<span class="chip ok">✔ Listo</span>' : p.sinGdp ? '<span class="chip">Falta otra pesada</span>' : p.yaDeberia ? '<span class="chip ok">Ya debería estar · pésalo</span>' : `<span class="chip ${p.dias <= 30 ? "ok" : p.dias <= 60 ? "amar" : ""}">${fecha(p.fechaMs)}</span>`}</div>
+      <div class="sub">${kg(a.pesoActual)}${p?.obj ? " de " + num(p.obj) + " kg" : ""}${p?.g ? ` · ${num(p.g, 2)} kg/día · faltan ${num(p.faltan)} kg` : ""}</div>
+      ${p?.obj && a.pesoActual ? `<div class="barra" style="height:8px;margin-top:6px"><div style="width:${Math.min(100, a.pesoActual / p.obj * 100)}%"></div></div>` : ""}</div>`).join("") || '<div class="vacio">Sin animales.</div>'}</div>
+    <button class="btn gris" id="plNo">Cerrar</button>`);
+  $("plNo").onclick = cerrarModal;
+  $("modalBody").querySelector("div[style*='max-height']").onclick = e => { const c = e.target.closest("[data-veran]"); if (c) { cerrarModal(); abrirDetalle(c.dataset.veran); } };
+}
+
+const UNIDADES_ALIM = ["kg", "sacos", "toneladas", "litros", "pacas", "bloques"];
+function formAlimentacion(id) {
+  const r = id ? alimentacion.find(x => x.id === id) : { fechaMs: Date.now(), unidad: "kg" };
+  if (!r) return;
+  const prods = [...new Set(alimentacion.map(x => x.producto))].slice(0, 30);
+  abrirModal(`<h2>🌽 ${id ? "Editar alimentación" : "Registrar alimentación"}</h2>
+    <label>Lote *</label><select id="alLote">${opcionesLote(r.loteId || "", false)}</select>
+    <div class="dos"><div><label>Fecha</label><input id="alFecha" type="date" value="${isoDe(r.fechaMs)}"></div><div><label>Producto *</label><input id="alProd" list="dlAlim" value="${esc(r.producto || "")}" placeholder="Sal mineral, alimento…"><datalist id="dlAlim">${prods.map(p => `<option value="${esc(p)}">`).join("")}</datalist></div></div>
+    <div class="dos"><div><label>Cantidad *</label><input id="alCant" type="number" inputmode="decimal" value="${r.cantidad ?? ""}"></div><div><label>Unidad</label><select id="alUni">${UNIDADES_ALIM.map(u => `<option ${r.unidad === u ? "selected" : ""}>${u}</option>`).join("")}</select></div></div>
+    <label>Costo total ($)</label><input id="alCosto" type="number" inputmode="decimal" value="${r.costo ?? ""}">
+    <label>Notas</label><input id="alNotas" value="${esc(r.notas || "")}">
+    <div class="sub" id="alInfo"></div>
+    <button class="btn verde" id="alOk">Guardar</button>${id && puede("borrar") ? '<button class="btn rojo" id="alBorrar">Eliminar</button>' : ""}<button class="btn gris" id="alNo">Cancelar</button>`);
+  const info = () => { const n = [...animales.values()].filter(a => a.estado === "activo" && a.lote === $("alLote").value).length, c = Number($("alCosto").value) || 0, q = Number($("alCant").value) || 0;
+    $("alInfo").textContent = n ? `${n} animales en el lote${q ? ` · ${num(q / n, 2)} ${$("alUni").value} por animal` : ""}${c ? ` · ${dinero(c / n)} por animal` : ""}` : ""; };
+  ["alLote", "alCant", "alCosto", "alUni"].forEach(i => $(i).addEventListener("input", info)); info();
+  $("alNo").onclick = cerrarModal;
+  if ($("alBorrar")) $("alBorrar").onclick = () => { if (confirm("¿Eliminar este registro?")) { deleteDoc(doc(db, "alimentacion", id)).catch(errNueva("alimentacion")); cerrarModal(); } };
+  $("alOk").onclick = () => {
+    const prod = $("alProd").value.trim(), cant = Number($("alCant").value);
+    if (!$("alLote").value) return alert("Elige el lote.");
+    if (!prod || !(cant > 0)) return alert("Indica producto y cantidad.");
+    const d = { loteId: $("alLote").value, fechaMs: $("alFecha").value === hoyISO() && !id ? Date.now() : (isoAms($("alFecha").value) || Date.now()), producto: prod, cantidad: cant, unidad: $("alUni").value,
+      costo: $("alCosto").value === "" ? null : Number($("alCosto").value), notas: $("alNotas").value.trim() };
+    if (id) updateDoc(doc(db, "alimentacion", id), d).catch(errNueva("alimentacion"));
+    else setDoc(doc(collection(db, "alimentacion")), { ...d, usuario, creadoMs: Date.now() }).catch(errNueva("alimentacion"));
+    cerrarModal();
+  };
+}
+
+// Finanzas: solo se descargan para quien puede verlas
+let finanzasIniciadas = false;
+function iniciarFinanzas() {
+  if (finanzasIniciadas || !usuario || !puede("finanzas")) return;
+  finanzasIniciadas = true;
+  if (DEMO) desuscribir.push(onSnapshot(collection(db, "finanzas"), s => { mapFinanzas.clear(); s.forEach(d => aplicar("finanzas", d.id, d.data())); pedirRefresco(); }, e => console.error(e)));
+  else sincronizar("finanzas");
+}
+
+const promL = l => l.length ? l.reduce((t, v) => t + v, 0) / l.length : null;
+
+// ======================================================================
+//  LLUVIA: pluviómetro de la finca
+// ======================================================================
+function renderLluvia() {
+  const h = new Date(), y = h.getFullYear();
+  const L = lluvias.slice().sort((a, b) => b.fechaMs - a.fechaMs);
+  const enAno = (yy, m) => L.filter(r => { const d = new Date(r.fechaMs); return d.getFullYear() === yy && (m == null || d.getMonth() === m); }).reduce((t, r) => t + (r.mm || 0), 0);
+  const meses = [];
+  for (let i = 11; i >= 0; i--) { const d = new Date(y, h.getMonth() - i, 1); meses.push({ t: d.toLocaleDateString("es", { month: "short" }).replace(".", ""), v: enAno(d.getFullYear(), d.getMonth()), y: d.getFullYear(), m: d.getMonth() }); }
+  const anoAct = enAno(y), anoAnt = enAno(y - 1), mesAct = enAno(y, h.getMonth());
+  const dias30 = L.filter(r => r.fechaMs >= Date.now() - 30 * DIA);
+  const ultima = L.find(r => r.mm > 0);
+  const sinLluvia = ultima ? Math.floor((inicioDia() - inicioDia(ultima.fechaMs)) / DIA) : null;
+  $("fincaClima").innerHTML = `${avisoReglas("lluvias")}
+    <div class="card lluHero"><div style="font-size:44px">🌧️</div><div style="flex:1">
+      <div class="sub">Lluvia este año</div><div class="finNum" style="color:#2f7fd6">${num(anoAct)} mm</div>
+      <div class="sub">${anoAnt ? `Año pasado completo: ${num(anoAnt)} mm` : "Sin datos del año pasado"}</div></div></div>
+    <div class="stats"><div><b>${num(mesAct)}</b><span>mm este mes</span></div><div><b>${dias30.filter(r => r.mm > 0).length}</b><span>días con lluvia (30 d)</span></div>
+      <div><b>${ultima ? num(ultima.mm) : "—"}</b><span>última (mm)</span></div><div><b>${sinLluvia == null ? "—" : sinLluvia}</b><span>días sin llover</span></div></div>
+    <button class="btn verde" id="llNueva">🌧️ Anotar lluvia de hoy</button>
+    <h3>📊 Lluvia por mes</h3><div class="card">${grafBarrasV(meses, v => num(v), "#2f7fd6")}</div>
+    <h3>📒 Registros</h3>
+    ${L.length ? `<table class="finTabla"><tr><th>Fecha</th><th style="text-align:right">mm</th><th>Notas</th></tr>${L.slice(0, 60).map(r => `<tr data-llu="${r.id}"><td>${fecha(r.fechaMs)}</td><td style="text-align:right;font-weight:800;color:#2f7fd6">${num(r.mm, r.mm % 1 ? 1 : 0)}</td><td class="sub">${esc(r.notas || "")}</td></tr>`).join("")}</table>`
+      : '<div class="vacio">Todavía no hay registros. Pon un pluviómetro en la finca y anota cada mañana.</div>'}
+    <div style="height:24px"></div>`;
+}
+$("fincaClima").onclick = e => {
+  if (e.target.closest("#llNueva")) return formLluvia(null);
+  const r = e.target.closest("[data-llu]"); if (r) formLluvia(r.dataset.llu);
+};
+function formLluvia(id) {
+  const r = id ? lluvias.find(x => x.id === id) : { fechaMs: Date.now() };
+  if (!r) return;
+  abrirModal(`<h2>🌧️ ${id ? "Editar lluvia" : "Anotar lluvia"}</h2>
+    <div class="dos"><div><label>Fecha</label><input id="llFecha" type="date" value="${isoDe(r.fechaMs)}"></div><div><label>Milímetros *</label><input id="llMm" type="number" inputmode="decimal" value="${r.mm ?? ""}" placeholder="0 si no llovió"></div></div>
+    <label>Notas</label><input id="llNotas" value="${esc(r.notas || "")}" placeholder="Ej: aguacero con viento">
+    <button class="btn verde" id="llOk">Guardar</button>${id ? '<button class="btn rojo" id="llBorrar">Eliminar</button>' : ""}<button class="btn gris" id="llNo">Cancelar</button>`);
+  $("llNo").onclick = cerrarModal;
+  if ($("llBorrar")) $("llBorrar").onclick = () => { if (confirm("¿Eliminar?")) { deleteDoc(doc(db, "lluvias", id)).catch(errNueva("lluvias")); cerrarModal(); } };
+  $("llOk").onclick = () => {
+    const mm = Number(String($("llMm").value).replace(",", "."));
+    if ($("llMm").value === "" || !(mm >= 0) || mm > 500) return alert("Escribe los milímetros (0 a 500).");
+    const f = isoAms($("llFecha").value) || Date.now();
+    const ya = lluvias.find(x => x.id !== id && isoDe(x.fechaMs) === isoDe(f));
+    if (ya && !confirm(`Ya hay ${num(ya.mm)} mm anotados ese día. ¿Guardar otro registro igual?`)) return;
+    const d = { fechaMs: f, mm, notas: $("llNotas").value.trim() };
+    if (id) updateDoc(doc(db, "lluvias", id), d).catch(errNueva("lluvias"));
+    else setDoc(doc(collection(db, "lluvias")), { ...d, usuario, creadoMs: Date.now() }).catch(errNueva("lluvias"));
+    cerrarModal();
+  };
+}
 
 function calcularAlertas() {
   const ahora = Date.now(), act = [...animales.values()].filter(a => a.estado === "activo"), A = [];
