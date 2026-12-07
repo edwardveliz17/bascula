@@ -407,6 +407,11 @@
   .gNodo small { display: block; font-size: 10px; color: var(--suave); } .gNodo b { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .gNodo span { font-size: 10px; color: var(--suave); }
   .gHijos { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  /* ===== Apartos ===== */
+  .apGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+  .apC { background: #fff; border-radius: 14px; padding: 8px; text-align: center; box-shadow: var(--sombra); border-top: 5px solid var(--c); }
+  .apC b { display: block; font-size: 14px; } .apC small { display: block; color: var(--suave); font-size: 11px; } .apC span { display: block; font-size: 12px; font-weight: 700; color: var(--c); margin-top: 2px; }
 </style>
 </head>
 <body>
@@ -4649,9 +4654,9 @@ async function hojaBitacora(libro, a, venta, usados) {
 const UA = 450;   // kg de una unidad animal
 const TIPOS_MOV = {
   rotacion: "Rotación de potrero", cambio_lote: "Cambio de lote", hospital_ingreso: "Ingreso a hospital",
-  hospital_alta: "Alta de hospital", maternidad_ingreso: "Ingreso a maternidad", maternidad_salida: "Salida de maternidad", avance: "Avance de lote", rezago: "Cambio por rezago"
+  hospital_alta: "Alta de hospital", maternidad_ingreso: "Ingreso a maternidad", maternidad_salida: "Salida de maternidad", avance: "Avance de lote", rezago: "Cambio por rezago", aparto: "Cambio de aparto"
 };
-const ICONO_MOV = { rotacion: "🔄", cambio_lote: "↔️", hospital_ingreso: "🏥", hospital_alta: "✔", maternidad_ingreso: "🍼", maternidad_salida: "🍼", avance: "⬆️", rezago: "🐢" };
+const ICONO_MOV = { rotacion: "🔄", cambio_lote: "↔️", hospital_ingreso: "🏥", hospital_alta: "✔", maternidad_ingreso: "🍼", maternidad_salida: "🍼", avance: "⬆️", rezago: "🐢", aparto: "🧩" };
 
 // Devuelve el lote especial (hospital o maternidad); si no existe lo crea
 function loteEspecial(tipo) {
@@ -4879,6 +4884,7 @@ function renderPotreros() {
       ${e.ocupado ? `<div class="sub" style="color:var(--texto)">🐄 ${esc(e.lotes.map(l => l.nombre).join(", "))} · ${e.animales}</div>` : ""}
       ${e.ua != null ? `<div class="sub" style="${e.sobrecarga ? "color:var(--peligro);font-weight:700" : ""}">${num(e.ua, 2)} UA/ha${p.capacidadUA ? " / " + num(p.capacidadUA, 1) : ""}</div>` : ""}
       ${e.ev ? `<div class="sub">Pasto: ${COND_PASTO[e.ev.condicion]}</div>` : ""}
+      ${(p.apartos || []).length ? `<div class="sub">🧩 ${p.apartos.length} apartos${(a => a ? " · en " + esc(a.nombre) : "")((p.apartos || []).find(a => e.lotes.some(l => l.aparto === a.id)))}</div>` : ""}
     </div>`;
   }).join("") : '<div class="vacio" style="grid-column:1/-1">Todavía no hay potreros. Crea el primero con "+ Potrero".</div>';
 }
@@ -4901,6 +4907,7 @@ function verPotrero(id) {
       : `<b>${e.dias != null ? `Descansando hace ${e.dias} días` : "Libre"}</b>${p.descanso ? `<div class="sub">${e.listo ? "✔ Ya cumplió el descanso recomendado" : e.dias != null ? `Faltan ${p.descanso - e.dias} días para el descanso recomendado` : ""}</div>` : ""}
         ${p.tipo !== "corral" ? '<button class="btn verde peq" style="width:100%;margin-top:10px" id="vpMeter">➡️ Meter un lote aquí</button>' : ""}`}
     </div>
+    ${htmlApartos(p)}
     <div class="stats"><div><b>${oc.length}</b><span>Ocupaciones</span></div><div><b>${promOc == null ? "—" : num(promOc, 0)}</b><span>Días ocup. prom.</span></div>
       <div><b>${promDesc == null ? "—" : num(promDesc, 0)}</b><span>Días desc. prom.</span></div><div><b>$${num(costo)}</b><span>Labores 12 m</span></div></div>
     <div class="fila"><h3>Labores y evaluaciones</h3><button class="btn verde peq" id="vpReg">+ Registro</button></div>
@@ -4915,6 +4922,8 @@ function verPotrero(id) {
   $("vpEditar").onclick = () => formPotrero(id);
   $("vpReg").onclick = () => formRegistroPot(id);
   if ($("vpMeter")) $("vpMeter").onclick = () => formRotar(null, id);
+  if ($("vpApartos")) $("vpApartos").onclick = () => formApartos(id);
+  $("modalBody").querySelectorAll("[data-apmover]").forEach(b => b.onclick = () => { const sel = $("modalBody").querySelector(`[data-apsel="${b.dataset.apmover}"]`); moverAAparto(id, b.dataset.apmover, sel.value); setTimeout(() => verPotrero(id), 60); });
   $("modalBody").querySelectorAll("[data-rotlote]").forEach(b => b.onclick = () => formRotar(b.dataset.rotlote));
 }
 
@@ -5091,7 +5100,7 @@ function renderMaternidad() {
 function renderMovs() {
   const l = [...movimientos].sort((a, b) => b.fechaMs - a.fechaMs).slice(0, 20);
   $("listaMovs").innerHTML = l.length ? "<table><tr><th>Fecha</th><th>Movimiento</th><th>Detalle</th></tr>" + l.map(m => {
-    const det = m.tipo === "rotacion" ? `Lote ${esc(nombreLote(m.loteId))}: ${esc(nombrePotrero(m.dePotrero))} → <b>${esc(nombrePotrero(m.aPotrero))}</b>`
+    const det = m.tipo === "aparto" ? `Lote ${esc(nombreLote(m.loteId))} en ${esc(nombrePotrero(m.aPotrero))}: ${esc(m.deAparto || "—")} → <b>${esc(m.aAparto)}</b>` : m.tipo === "rotacion" ? `Lote ${esc(nombreLote(m.loteId))}: ${esc(nombrePotrero(m.dePotrero))} → <b>${esc(nombrePotrero(m.aPotrero))}</b>`
       : `${esc((m.aretes || []).slice(0, 6).join(", "))}${(m.aretes || []).length > 6 ? "…" : ""}: ${esc(nombreLote(m.deLote))} → <b>${esc(nombreLote(m.aLote))}</b>${m.motivo ? " · " + esc(m.motivo) : ""}`;
     return `<tr><td>${fecha(m.fechaMs)}</td><td>${ICONO_MOV[m.tipo] || ""} ${esc(TIPOS_MOV[m.tipo] || m.tipo)}</td><td>${det}</td></tr>`;
   }).join("") + "</table>" : '<div class="vacio">Todavía no hay movimientos.</div>';
@@ -5148,7 +5157,8 @@ function formRotar(loteId, destinoId) {
     if (!e.ocupado && p.descanso && e.dias != null && e.dias < p.descanso && !confirm(`${p.nombre} lleva ${e.dias} días de descanso (recomendado ${p.descanso}). ¿Mover igual?`)) return;
     const f = $("rtFecha").value === hoyISO() ? Date.now() : (isoAms($("rtFecha").value) || Date.now());
     registrarRotacion(l.id, l.potrero || "", dest, f, $("rtMotivo").value.trim());
-    updateDoc(doc(db, "lotes", l.id), { potrero: dest }).catch(errorGuardar);
+    if (l.aparto && potreros.get(l.potrero)) { const pp = potreros.get(l.potrero), aps = (pp.apartos || []).map(a => a.id === l.aparto ? { ...a, salidaMs: Date.now() } : a); updateDoc(doc(db, "potreros", pp.id), { apartos: aps }).catch(errorGuardar); }
+    updateDoc(doc(db, "lotes", l.id), { potrero: dest, aparto: "" }).catch(errorGuardar);
     l.potrero = dest;
     cerrarModal(); refrescar();
   };
@@ -6885,6 +6895,93 @@ function bloqueGenealogia(a) {
   </div>`;
 }
 document.addEventListener("click", e => { const g = e.target.closest("[data-gen]"); if (g && animales.has(g.dataset.gen)) abrirDetalle(g.dataset.gen); });
+
+// ======================================================================
+//  APARTOS: divisiones de un potrero para rotar dentro de él
+//  Se guardan en el potrero (campo "apartos"); el lote guarda en qué aparto está.
+// ======================================================================
+const idAparto = () => "ap" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+function estadoAparto(p, ap) {
+  const ls = [...lotes.values()].filter(l => l.potrero === p.id && l.aparto === ap.id);
+  const ocupado = ls.length > 0, ref = ocupado ? ap.entradaMs : ap.salidaMs;
+  const dias = ref ? Math.floor((Date.now() - ref) / DIA) : null;
+  const listo = !ocupado && (!p.descanso || dias == null || dias >= p.descanso);
+  return { ocupado, ls, dias, listo };
+}
+// El aparto que conviene: libre y con más descanso (o nunca usado)
+function apartoSugerido(p, excepto) {
+  return (p.apartos || []).filter(a => a.id !== excepto).map(a => ({ a, e: estadoAparto(p, a) })).filter(x => !x.e.ocupado)
+    .sort((x, y) => (y.e.dias ?? 9999) - (x.e.dias ?? 9999))[0]?.a || null;
+}
+function htmlApartos(p) {
+  if (p.tipo === "corral") return "";
+  const aps = p.apartos || [];
+  const lotesAqui = [...lotes.values()].filter(l => l.potrero === p.id);
+  return `<div class="fila"><h3>🧩 Apartos</h3><button class="btn gris peq" id="vpApartos">${aps.length ? "✏️ Editar" : "+ Dividir"}</button></div>
+    ${aps.length ? `<div class="apGrid">${aps.map(a => { const e = estadoAparto(p, a);
+      const c = e.ocupado ? "#c0392b" : e.listo ? "#0f8a52" : "#d98a00";
+      return `<div class="apC" style="--c:${c}"><b>${esc(a.nombre)}</b><small>${a.ha ? num(a.ha, 1) + " ha" : ""}</small>
+        <span>${e.ocupado ? "🐄 " + esc(e.ls.map(l => l.nombre).join(", ")) : e.dias == null ? "Sin usar" : e.listo ? "✔ Listo" : "Descanso"}</span>
+        <small>${e.dias != null ? (e.ocupado ? e.dias + " d adentro" : e.dias + " d descanso") : ""}</small></div>`; }).join("")}</div>
+      ${lotesAqui.map(l => { const sug = apartoSugerido(p, l.aparto); const ap = aps.find(a => a.id === l.aparto);
+        return `<div class="card" style="padding:10px 12px;margin-top:8px"><div class="sub"><b style="color:var(--texto)">${esc(l.nombre)}</b> ${ap ? "está en " + esc(ap.nombre) : "no tiene aparto asignado"}</div>
+          <div class="fila" style="gap:6px;margin-top:6px"><select data-apsel="${l.id}" style="margin:0">${aps.map(a => `<option value="${a.id}" ${sug && a.id === sug.id ? "selected" : ""} ${a.id === l.aparto ? "disabled" : ""}>${esc(a.nombre)}${estadoAparto(p, a).ocupado ? " (ocupado)" : ""}</option>`).join("")}</select>
+          <button class="btn verde peq" style="margin:0;flex:none" data-apmover="${l.id}">Pasar ➡️</button></div>
+          ${sug ? `<div class="sub" style="margin-top:4px">💡 Sugerido: ${esc(sug.nombre)} (${estadoAparto(p, sug).dias == null ? "nunca usado" : estadoAparto(p, sug).dias + " días de descanso"})</div>` : ""}</div>`; }).join("")}`
+      : '<div class="sub">Divide el potrero en apartos (con cerca eléctrica, por ejemplo) y rota el lote dentro de él: el pasto rinde mucho más.</div>'}`;
+}
+function moverAAparto(pid, loteId, apId) {
+  const p = potreros.get(pid), l = lotes.get(loteId); if (!p || !l) return;
+  const aps = (p.apartos || []).map(a => ({ ...a }));
+  const nuevo = aps.find(a => a.id === apId), viejo = aps.find(a => a.id === l.aparto);
+  if (!nuevo) return;
+  const otros = estadoAparto(p, nuevo).ls.filter(x => x.id !== loteId);
+  if (otros.length && !confirm(`${nuevo.nombre} ya tiene a ${otros.map(x => x.nombre).join(", ")}. ¿Juntarlos ahí?`)) return;
+  const ahora = Date.now();
+  // el aparto que se deja queda en descanso desde hoy (si no queda otro lote ahí)
+  if (viejo && !estadoAparto(p, viejo).ls.some(x => x.id !== loteId)) viejo.salidaMs = ahora;
+  if (!estadoAparto(p, nuevo).ocupado) nuevo.entradaMs = ahora;
+  updateDoc(doc(db, "potreros", pid), { apartos: aps }).catch(errorGuardar);
+  updateDoc(doc(db, "lotes", loteId), { aparto: apId }).catch(errorGuardar);
+  const n = [...animales.values()].filter(a => a.estado === "activo" && a.lote === loteId).length;
+  setDoc(doc(collection(db, "movimientos")), { tipo: "aparto", fechaMs: ahora, loteId, dePotrero: pid, aPotrero: pid, deAparto: viejo?.nombre || "", aAparto: nuevo.nombre, cantidad: n, animales: [], aretes: [], motivo: "", detalle: "", usuario, creadoMs: ahora }).catch(errorGuardar);
+}
+function formApartos(pid) {
+  const p = potreros.get(pid); if (!p) return;
+  let aps = (p.apartos || []).map(a => ({ ...a }));
+  abrirModal(`<h2>🧩 Apartos · ${esc(p.nombre)}</h2>
+    <div class="sub">${p.hectareas ? num(p.hectareas, 1) + " ha en total." : ""} Ponle nombre y tamaño a cada división.</div>
+    <div class="card" style="margin-top:10px;padding:10px 12px"><b>⚡ Dividir rápido</b>
+      <div class="fila" style="gap:6px;margin-top:6px"><input id="apN" type="number" inputmode="numeric" min="2" max="40" placeholder="¿Cuántos?" style="margin:0"><button class="btn peq" id="apDiv" style="margin:0;flex:none">Dividir en partes iguales</button></div></div>
+    <div id="apLista" style="margin-top:10px"></div>
+    <button class="btn gris peq" id="apMas">+ Agregar aparto</button>
+    <button class="btn verde" id="apOk">Guardar</button><button class="btn gris" id="apNo">Cancelar</button>`);
+  const pintar = () => {
+    $("apLista").innerHTML = aps.length ? aps.map((a, i) => { const e = estadoAparto(p, a);
+      return `<div class="fila" style="gap:6px;margin-bottom:6px"><input data-apn="${i}" value="${esc(a.nombre)}" style="margin:0"><input data-aph="${i}" type="number" inputmode="decimal" placeholder="ha" value="${a.ha ?? ""}" style="margin:0;max-width:80px">
+        <button class="btn gris peq" data-apq="${i}" style="margin:0;flex:none" ${e.ocupado ? 'disabled title="Tiene un lote adentro"' : ""}>✕</button></div>`; }).join("")
+      : '<div class="sub">Sin apartos todavía.</div>';
+  };
+  $("apLista").oninput = e => { const t = e.target; if (t.dataset.apn) aps[t.dataset.apn].nombre = t.value; if (t.dataset.aph) aps[t.dataset.aph].ha = t.value === "" ? null : Number(t.value); };
+  $("apLista").onclick = e => { const q = e.target.dataset.apq; if (q != null) { aps.splice(Number(q), 1); pintar(); } };
+  $("apMas").onclick = () => { aps.push({ id: idAparto(), nombre: "Aparto " + (aps.length + 1), ha: null }); pintar(); };
+  $("apDiv").onclick = () => {
+    const n = Number($("apN").value);
+    if (!(n >= 2 && n <= 40)) return alert("Escribe entre 2 y 40.");
+    if (aps.some(a => estadoAparto(p, a).ocupado) && !confirm("Hay lotes en apartos actuales. Se reemplazan todos los apartos y esos lotes quedarán sin aparto asignado. ¿Seguir?")) return;
+    aps = Array.from({ length: n }, (_, i) => ({ id: idAparto() + i, nombre: "Aparto " + (i + 1), ha: p.hectareas ? Math.round(p.hectareas / n * 10) / 10 : null }));
+    pintar();
+  };
+  $("apNo").onclick = () => verPotrero(pid);
+  $("apOk").onclick = () => {
+    if (aps.some(a => !String(a.nombre).trim())) return alert("Todos los apartos necesitan nombre.");
+    const ids = new Set(aps.map(a => a.id));
+    updateDoc(doc(db, "potreros", pid), { apartos: aps.map(a => ({ ...a, nombre: String(a.nombre).trim() })) }).catch(errorGuardar);
+    [...lotes.values()].filter(l => l.potrero === pid && l.aparto && !ids.has(l.aparto)).forEach(l => updateDoc(doc(db, "lotes", l.id), { aparto: "" }).catch(errorGuardar));
+    setTimeout(() => verPotrero(pid), 50);
+  };
+  pintar();
+}
 
 function calcularAlertas() {
   const ahora = Date.now(), act = [...animales.values()].filter(a => a.estado === "activo"), A = [];
