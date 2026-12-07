@@ -389,6 +389,24 @@
   .rkPos { width: 30px; height: 30px; flex: none; border-radius: 50%; display: grid; place-items: center; background: #eef4f0; font-weight: 800; font-size: 14px; }
   .rkPos.top { background: linear-gradient(135deg, #ffd36b, #f0a500); color: #fff; }
   .lluHero { display: flex; gap: 14px; align-items: center; border-left: 6px solid #2f7fd6 !important; }
+
+  /* ===== Indicadores reproductivos y genealogía ===== */
+  .indGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .indR { background: #fff; border-radius: 18px; padding: 12px; box-shadow: var(--sombra); border-top: 5px solid #9aa8a0; }
+  .indR.ok { border-top-color: #0f8a52; } .indR.amar { border-top-color: #d98a00; } .indR.mal { border-top-color: #c0392b; }
+  .indR span { font-size: 20px; } .indR b { display: block; font-size: 24px; font-weight: 900; margin-top: 2px; }
+  .indR.ok b { color: #0f8a52; } .indR.amar b { color: #b07000; } .indR.mal b { color: #c0392b; }
+  .indR div { font-weight: 700; font-size: 13px; } .indR small { color: var(--suave); font-size: 11px; }
+  .toroC[data-ver] { cursor: pointer; }
+  .gArbol { padding: 12px 8px; }
+  .gFila { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; position: relative; }
+  .gFila.dos2 { grid-template-columns: 1fr 1fr; padding: 0 12%; } .gFila.uno { grid-template-columns: 1fr; padding: 0 30%; }
+  .gNodo { background: #f1f6f3; border-radius: 12px; padding: 6px 4px; text-align: center; border-bottom: 3px solid #9aa8a0; cursor: pointer; min-width: 0; }
+  .gNodo.m { border-bottom-color: #2f7fd6; } .gNodo.h { border-bottom-color: #c2569b; } .gNodo.vacio { opacity: .55; cursor: default; }
+  .gNodo.yo { background: var(--grad); color: #fff; border: 0; } .gNodo.yo small, .gNodo.yo span { color: #e8fff0; }
+  .gNodo small { display: block; font-size: 10px; color: var(--suave); } .gNodo b { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gNodo span { font-size: 10px; color: var(--suave); }
+  .gHijos { display: flex; flex-wrap: wrap; gap: 6px; }
 </style>
 </head>
 <body>
@@ -636,10 +654,12 @@
   <section class="vista" id="v-repro">
     <div class="fila"><h2>Reproducción</h2><button class="btn verde peq" id="btnNuevoEvento">+ Evento</button></div>
     <div class="stats" id="resumenRepro"></div>
+    <div id="indRepro"></div>
     <h3>Próximos partos</h3>
     <div id="proxPartos"></div>
     <h3>Últimos eventos</h3>
     <div id="ultEventos"></div>
+    <div id="torosRepro"></div>
   </section>
 
   <!-- ---------- BÁSCULA Y ANALIZADOR DE TRAMA ---------- -->
@@ -2697,6 +2717,7 @@ async function renderDetalle(id, recargar) {
       <div class="sub">Crías registradas: ${crias.length ? crias.map(c => esc(c.arete)).join(", ") : "ninguna"}</div></div>
       ${eventos.length ? "<table><tr><th>Fecha</th><th>Evento</th><th>Detalle</th></tr>" + eventos.map(e => `<tr><td>${fecha(e.fechaMs)}</td><td>${esc(TIPOS[e.tipo] || e.tipo)}</td><td>${esc(detalleEvento(e))}</td></tr>`).join("") + "</table>" : '<div class="vacio">Sin eventos reproductivos.</div>'}
     ` : ""}
+    ${bloqueGenealogia(a)}
     ${bloqueVacAnimal(a)}
     <div class="fila"><h3>Sanidad</h3><button class="btn verde peq" id="btnSanAnimal">+ Registro</button></div>
     ${tablaSanidad(sanidad.filter(r => (r.animales || []).includes(a.id)).sort((x, y) => y.fechaMs - x.fechaMs), false)}
@@ -2923,8 +2944,9 @@ function renderRepro() {
   $("ultEventos").innerHTML = ult.length ? "<table><tr><th>Fecha</th><th>Arete</th><th>Evento</th><th>Detalle</th></tr>" +
     ult.map(e => `<tr data-id="${e.animalId}"><td>${fecha(e.fechaMs)}</td><td><b>${esc(e.arete)}</b></td><td>${esc(TIPOS[e.tipo] || e.tipo)}</td><td>${esc(detalleEvento(e))}</td></tr>`).join("") + "</table>"
     : '<div class="vacio">Todavía no hay eventos.</div>';
+  renderIndRepro();
 }
-$("v-repro").onclick = e => { const f = e.target.closest("tr[data-id]"); if (f && animales.has(f.dataset.id)) abrirDetalle(f.dataset.id); };
+$("v-repro").onclick = e => { const v = e.target.closest("[data-ver]"); if (v) return abrirDetalle(v.dataset.ver); const f = e.target.closest("tr[data-id]"); if (f && animales.has(f.dataset.id)) abrirDetalle(f.dataset.id); };
 $("btnNuevoEvento").onclick = () => formEvento("");
 
 function formEvento(arete) {
@@ -6757,6 +6779,112 @@ function formLluvia(id) {
     cerrarModal();
   };
 }
+
+// ======================================================================
+//  INDICADORES REPRODUCTIVOS Y GENEALOGÍA
+// ======================================================================
+// Partos de una hembra: eventos de parto + crías registradas con su arete como madre
+function partosDe(h) {
+  const ar = String(h.arete).toLowerCase();
+  const ev = repro.filter(e => e.animalId === h.id && e.tipo === "parto").map(e => e.fechaMs);
+  [...animales.values()].forEach(c => { if (c.madre && String(c.madre).toLowerCase() === ar && c.fechaNacMs) ev.push(c.fechaNacMs); });
+  // dos registros del mismo parto (evento + cría) a menos de 60 días cuentan como uno
+  return ev.sort((a, b) => a - b).filter((t, i, l) => i === 0 || t - l[i - 1] > 60 * DIA);
+}
+function indicadoresRepro() {
+  const hoy = Date.now(), hace12 = hoy - 365 * DIA;
+  const hembras = [...animales.values()].filter(a => a.estado === "activo" && a.sexo === "Hembra");
+  const edad = a => a.fechaNacMs ? (hoy - a.fechaNacMs) / (30.44 * DIA) : null;
+  const repro_ = hembras.filter(h => (edad(h) ?? 99) >= 15 || repro.some(e => e.animalId === h.id) || partosDe(h).length);
+  const iep = [], abiertos = [], primerParto = [], problema = [];
+  let partos12 = 0, prenadas = 0;
+  repro_.forEach(h => {
+    const ps = partosDe(h), st = estadoRepro(h.id), evs = repro.filter(e => e.animalId === h.id).sort((a, b) => a.fechaMs - b.fechaMs);
+    for (let i = 1; i < ps.length; i++) iep.push((ps[i] - ps[i - 1]) / DIA);
+    partos12 += ps.filter(t => t >= hace12).length;
+    if (ps.length && h.fechaNacMs) primerParto.push((ps[0] - h.fechaNacMs) / (30.44 * DIA));
+    if (st.estado === "Preñada") prenadas++;
+    const ult = ps[ps.length - 1];
+    // días abiertos: del último parto a la concepción (o hasta hoy si sigue vacía)
+    let da = null;
+    if (ult) {
+      const serv = evs.filter(e => (e.tipo === "servicio" || e.tipo === "inseminacion") && e.fechaMs > ult);
+      if (st.estado === "Preñada" || st.estado === "Servida") { if (st.partoEst) da = (st.partoEst - GESTACION * DIA - ult) / DIA; }
+      else da = (hoy - ult) / DIA;
+      if (da != null && da >= 0) abiertos.push(da);
+      const servSinPrenez = serv.filter(e => e.fechaMs > (evs.filter(x => x.tipo === "palpacion" && x.resultado === "Preñada").pop()?.fechaMs || 0)).length;
+      if ((st.estado === "Vacía" || st.estado === "Parida" || st.estado === "Sin registros") && da > 150) problema.push({ h, motivo: `${Math.round(da)} días abierta sin preñarse`, nivel: da > 240 ? "mal" : "amar" });
+      else if (servSinPrenez >= 3 && st.estado !== "Preñada") problema.push({ h, motivo: `${servSinPrenez} servicios sin preñez (repetidora)`, nivel: "mal" });
+    } else if ((edad(h) ?? 0) > 30 && st.estado !== "Preñada" && st.estado !== "Servida") problema.push({ h, motivo: `${Math.floor(edad(h))} meses y nunca ha parido`, nivel: "amar" });
+    if (st.partoEst && hoy - st.partoEst > 15 * DIA) problema.push({ h, motivo: `Parto estimado pasó hace ${Math.round((hoy - st.partoEst) / DIA)} días: confirmar`, nivel: "amar" });
+  });
+  const abortos12 = repro.filter(e => e.tipo === "aborto" && e.fechaMs >= hace12).length;
+  return {
+    n: repro_.length, prenadas, pctPrenez: repro_.length ? prenadas / repro_.length * 100 : null,
+    iep: promL(iep), nIep: iep.length, abiertos: promL(abiertos), primerParto: promL(primerParto),
+    natalidad: repro_.length ? partos12 / repro_.length * 100 : null, partos12, abortos12, problema
+  };
+}
+function semaforo(v, bueno, regular, menorEsMejor = true) {
+  if (v == null) return "";
+  const ok = menorEsMejor ? v <= bueno : v >= bueno, med = menorEsMejor ? v <= regular : v >= regular;
+  return ok ? "ok" : med ? "amar" : "mal";
+}
+function renderIndRepro() {
+  const r = indicadoresRepro();
+  const tarjeta = (ico, t, v, meta, cls) => `<div class="indR ${cls}"><span>${ico}</span><b>${v}</b><div>${t}</div><small>${meta}</small></div>`;
+  $("indRepro").innerHTML = r.n ? `<h3>📊 Indicadores de la vaquera</h3>
+    <div class="indGrid">
+      ${tarjeta("🤰", "Preñez", r.pctPrenez == null ? "—" : Math.round(r.pctPrenez) + "%", "meta ≥ 70%", semaforo(r.pctPrenez, 70, 50, false))}
+      ${tarjeta("🔁", "Intervalo entre partos", r.iep ? (r.iep / 30.44).toFixed(1).replace(".", ",") + " m" : "—", "meta ≤ 13,5 meses", semaforo(r.iep && r.iep / 30.44, 13.5, 15))}
+      ${tarjeta("📆", "Días abiertos", r.abiertos ? Math.round(r.abiertos) : "—", "meta ≤ 120 días", semaforo(r.abiertos, 120, 160))}
+      ${tarjeta("🍼", "Natalidad (12 m)", r.natalidad == null ? "—" : Math.round(r.natalidad) + "%", "meta ≥ 75%", semaforo(r.natalidad, 75, 55, false))}
+      ${tarjeta("🎂", "Edad 1er parto", r.primerParto ? Math.round(r.primerParto) + " m" : "—", "meta ≤ 36 meses", semaforo(r.primerParto, 36, 42))}
+      ${tarjeta("⚠️", "Abortos (12 m)", r.abortos12, r.partos12 + " partos en 12 m", r.abortos12 ? (r.abortos12 / Math.max(1, r.partos12) > 0.05 ? "mal" : "amar") : "ok")}
+    </div>
+    <div class="sub" style="margin-top:6px">${r.n} hembras en edad reproductiva · ${r.prenadas} preñadas${r.nIep ? ` · intervalo calculado con ${r.nIep} pares de partos` : ""}. Verde = bien, amarillo = regular, rojo = está costando plata.</div>
+    ${r.problema.length ? `<h3>🚩 Vacas que necesitan atención (${r.problema.length})</h3><div class="card" style="padding:6px 12px">${r.problema.sort((a, b) => (a.nivel === "mal" ? 0 : 1) - (b.nivel === "mal" ? 0 : 1)).map(x => `<div class="rkFila" data-ver="${x.h.id}"><span style="flex:1"><b>${esc(x.h.arete)}</b> <span class="sub">${esc(nombreLote(x.h.lote))}</span><br><span class="chip ${x.nivel}" style="font-size:12px">${esc(x.motivo)}</span></span><span class="sub">›</span></div>`).join("")}</div>
+      <div class="sub" style="margin-top:4px">Revísalas con el veterinario: palpar, tratar o decidir si se descartan. Una vaca vacía come igual que una preñada.</div>` : ""}` : "";
+  // Toros y padres
+  const porPadre = new Map();
+  [...animales.values()].forEach(a => { const p = String(a.padre || "").trim(); if (!p) return; const k = p.toLowerCase(); (porPadre.get(k) || porPadre.set(k, { nombre: p, hijos: [] }).get(k)).hijos.push(a); });
+  repro.filter(e => (e.tipo === "servicio" || e.tipo === "inseminacion") && e.toro).forEach(e => { const k = String(e.toro).trim().toLowerCase(); (porPadre.get(k) || porPadre.set(k, { nombre: String(e.toro).trim(), hijos: [] }).get(k)).servicios = (porPadre.get(k).servicios || 0) + 1; });
+  const toros = [...porPadre.values()].map(t => {
+    const act = t.hijos.filter(h => h.estado === "activo"), g = promL(t.hijos.map(gdpDe).filter(Boolean));
+    const dest = promL(t.hijos.map(pesoAlDestete).filter(Boolean));
+    return { ...t, act: act.length, hembras: t.hijos.filter(h => h.sexo === "Hembra").length, g, dest, toroAn: buscarArete(t.nombre) };
+  }).sort((a, b) => b.hijos.length - a.hijos.length);
+  $("torosRepro").innerHTML = toros.length ? `<h3>🐂 Toros y su descendencia</h3>${toros.slice(0, 12).map(t => `<div class="card toroC" ${t.toroAn ? `data-ver="${t.toroAn.id}"` : ""}>
+      <div class="fila"><b>🐂 ${esc(t.nombre)}</b><span class="chip">${t.hijos.length} cría${t.hijos.length === 1 ? "" : "s"}</span></div>
+      <div class="prFila" style="grid-template-columns:repeat(3,1fr)"><div><b>${t.g ? num(t.g, 2) : "—"}</b><span>GDP hijos</span></div><div><b>${t.dest ? num(t.dest) : "—"}</b><span>kg al destete</span></div><div><b>${t.hijos.length ? Math.round(t.hembras / t.hijos.length * 100) + "%" : "—"}</b><span>hembras</span></div></div>
+      ${t.servicios ? `<div class="sub" style="margin-top:6px">${t.servicios} servicio(s) registrados</div>` : ""}</div>`).join("")}
+    <div class="sub">Compara los toros por cómo crecen sus hijos: el de mejor GDP y peso al destete es el que deja más kilos.</div>` : "";
+}
+// Peso al destete: la pesada más cercana a los 7-8 meses de edad, usando el destete registrado si existe
+function pesoAlDestete(a) {
+  const ev = repro.find(e => e.tipo === "destete" && (e.animalId === a.id || String(e.cria || "").toLowerCase() === String(a.arete).toLowerCase()) && e.peso);
+  if (ev) return ev.peso;
+  if (a.pesoDestete) return a.pesoDestete;
+  if (a.fechaNacMs && a.fechaPesoInicial && a.pesoInicial) { const m = (a.fechaPesoInicial - a.fechaNacMs) / (30.44 * DIA); if (m >= 6 && m <= 10) return a.pesoInicial; }
+  return null;
+}
+
+// Árbol genealógico en la ficha del animal
+function bloqueGenealogia(a) {
+  const buscar = ar => ar ? buscarArete(ar) : null;
+  const caja = (ar, rol, cls) => { const x = buscar(ar); return `<div class="gNodo ${cls} ${x ? "" : "vacio"}" ${x ? `data-gen="${x.id}"` : ""}><small>${rol}</small><b>${esc(ar || "—")}</b>${x ? `<span>${x.estado !== "activo" ? esc(x.estado) : x.pesoActual ? kg(x.pesoActual) : ""}</span>` : ar ? "<span>no registrado</span>" : ""}</div>`; };
+  const m = buscar(a.madre), p = buscar(a.padre);
+  const ar = String(a.arete).toLowerCase();
+  const hijos = [...animales.values()].filter(c => String(c.madre || "").toLowerCase() === ar || String(c.padre || "").toLowerCase() === ar).sort((x, y) => (y.fechaNacMs || 0) - (x.fechaNacMs || 0));
+  if (!a.madre && !a.padre && !hijos.length) return "";
+  return `<div class="fila"><h3>🧬 Genealogía</h3></div><div class="card gArbol">
+    <div class="gFila">${caja(p?.padre, "Abuelo paterno", "m")}${caja(p?.madre, "Abuela paterna", "h")}${caja(m?.padre, "Abuelo materno", "m")}${caja(m?.madre, "Abuela materna", "h")}</div>
+    <div class="gFila dos2">${caja(a.padre, "Padre", "m")}${caja(a.madre, "Madre", "h")}</div>
+    <div class="gFila uno"><div class="gNodo yo ${a.sexo === "Hembra" ? "h" : "m"}"><small>Este animal</small><b>${esc(a.arete)}</b><span>${a.pesoActual ? kg(a.pesoActual) : ""}</span></div></div>
+    ${hijos.length ? `<div class="sub" style="margin:10px 0 4px">Crías (${hijos.length})${a.sexo === "Hembra" ? ` · ${partosDe(a).length} parto(s)` : ""}</div><div class="gHijos">${hijos.map(c => `<span class="chip" data-gen="${c.id}" style="cursor:pointer">${c.sexo === "Hembra" ? "♀" : "♂"} ${esc(c.arete)}${c.fechaNacMs ? " · " + new Date(c.fechaNacMs).getFullYear() : ""}${c.estado !== "activo" ? " · " + esc(c.estado) : ""}</span>`).join("")}</div>` : ""}
+  </div>`;
+}
+document.addEventListener("click", e => { const g = e.target.closest("[data-gen]"); if (g && animales.has(g.dataset.gen)) abrirDetalle(g.dataset.gen); });
 
 function calcularAlertas() {
   const ahora = Date.now(), act = [...animales.values()].filter(a => a.estado === "activo"), A = [];
